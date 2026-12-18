@@ -238,6 +238,8 @@ export default function Stage({heading,button,active,run,reduce,interact}:Props)
   const back=()=>choose(state.target-1),next=()=>choose(state.target+1);
   return <div className="pc-stage" role="region" aria-roledescription="carousel" aria-label="Featured brands"
     onKeyDown={e=>{if(!active)return;if(e.key==="ArrowLeft"){e.preventDefault();back()}else if(e.key==="ArrowRight"){e.preventDefault();next()}}}>
+    <link rel="preload" href="/care/brands.js" as="script" fetchPriority="low"
+      media="(any-hover: hover) and (any-pointer: fine) and (prefers-reduced-motion: no-preference)"/>
     <div className="pc-stage-wrap">
       <div className="pc-stage-heading"><h2><Title text={heading}/></h2></div>
       <div className="pc-plate" data-ready={ready}
