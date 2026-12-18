@@ -6,6 +6,7 @@ import Link from "next/link";
 import {packs} from "./Collection";
 
 const brands=[packs[0],packs[2],packs[1]];
+const HOVER_DEGREES_PER_MS=360/7200;
 const cycle=(v:number)=>(v%3+3)%3;
 const wrap=(v:number)=>((v%360)+540)%360-180;
 type Art={draw:(v:number,spins:number[])=>number[][];dispose:()=>void};
@@ -25,14 +26,24 @@ function loadFactory(webgl:boolean){
 import {Title} from "./Headline";
 type Props={heading:string;button:string;active:boolean;run:boolean;reduce:boolean;interact:()=>void};
 type MousePoint=Pick<PointerEvent,"clientX"|"clientY">;
-function hit(point:MousePoint,canvas:HTMLCanvasElement,boxes:number[][]){
-  if(!boxes.length)return -1;
+function hit(point:MousePoint,canvas:HTMLCanvasElement,boxes:number[][],front:number){
   const b=canvas.getBoundingClientRect();
   if(!b.width||!b.height)return -1;
   const x=(point.clientX-b.left)/b.width,y=(point.clientY-b.top)/b.height;
+  // A press can land on the still preview while the model files are in flight.
+  // The three posters share the same left / front / right positions.
+  if(!boxes.length){
+    const narrow=b.width/b.height<1.6;
+    if(x>=.34&&x<=.66&&y>=(narrow ? .30 : .21)&&y<=(narrow ? .72 : .77))return cycle(front);
+    if((x<.34||x>.66)&&x>=.15&&x<=.85&&y>=(narrow ? .22 : .14)&&y<=(narrow ? .58 : .62))
+      return cycle(front+(x<.34?-1:1));
+    return -1;
+  }
   let nearest=-1,depth=-Infinity;
   boxes.forEach(([l,t,w,h,z],i)=>{
-    if(z>depth&&x>=l&&x<=l+w&&y>=t&&y<=t+h){nearest=i;depth=z}
+    // The Lycron blister projects slightly past the carton's right and bottom edges.
+    const lip=i===1 ? .025 : 0;
+    if(z>depth&&x>=l&&x<=l+w+lip*.4&&y>=t&&y<=t+h+lip){nearest=i;depth=z}
   });
   return nearest;
 }
@@ -90,6 +101,8 @@ export default function Stage({heading,button,active,run,reduce,interact}:Props)
         const next=await create(canvas);
         if(stopped){next.dispose();return}
         scene=next;state.dirty=true;state.until=performance.now()+5350;
+        // Warm up shaders and projection once while the opening photo is visible.
+        if(!props.current.active&&!document.hidden)state.boxes=scene.draw(state.turn,state.spins);
         wake.current?.();
       }catch{if(!stopped)setReady(false)}
     };
@@ -101,11 +114,10 @@ export default function Stage({heading,button,active,run,reduce,interact}:Props)
       if(!active||document.hidden||!scene)return;
       raf=requestAnimationFrame(draw);
       const dt=Math.min(75,now-then);then=now;
-      // The first pointer event can arrive while only the poster is visible.
-      // Keep it pending until the renderer has projected all three hit boxes.
-      if(state.checkHover&&state.mouse&&!state.moving&&state.boxes.length){
+      // Resolve the first hover even if the mouse stopped before the models loaded.
+      if(state.checkHover&&state.mouse&&!state.moving){
         state.checkHover=false;
-        const h=hit(state.mouse,canvas,state.boxes);
+        const h=hit(state.mouse,canvas,state.boxes,state.target);
         if(h!==state.hover){
           state.hover=h;
           if(h>=0){props.current.interact();state.dest[h]=state.spins[h]}
@@ -127,7 +139,7 @@ export default function Stage({heading,button,active,run,reduce,interact}:Props)
       }
       for(let i=0;i<3;i++){
         if(state.moving?.which===i)continue;
-        if(!state.moving&&i===state.hover&&!reduce&&run)state.dest[i]+=dt*.035;
+        if(!state.moving&&i===state.hover&&!reduce&&run)state.dest[i]+=dt*HOVER_DEGREES_PER_MS;
         else if(state.hold<now&&i!==state.hover)state.dest[i]=0;
         const diff=wrap(state.dest[i]-state.spins[i]);
         if(Math.abs(diff)>.025){state.spins[i]+=diff*(reduce?1:1-Math.exp(-dt*.011));change=true}
@@ -139,7 +151,7 @@ export default function Stage({heading,button,active,run,reduce,interact}:Props)
         if(!painted){painted=true;state.until=performance.now()+5350;setReady(true)}
       }catch{lost()}
     }
-    // Preparation may run while the family slide is visible. Only draw an active stage.
+    // Only schedule continuous animation for the active stage.
     wake.current=()=>{
       if(stopped)return;
       if(!loading)void init();
@@ -171,7 +183,7 @@ export default function Stage({heading,button,active,run,reduce,interact}:Props)
   function down(e:ReactPointerEvent<HTMLDivElement>){
     if(!e.isPrimary||e.button!==0)return;
     interact();
-    const which=hit(e,art.current!,state.boxes);
+    const which=hit(e,art.current!,state.boxes,state.target);
     state.moving={id:e.pointerId,x:e.clientX,y:e.clientY,which,dragged:false,angle:state.spins[which]||0,turn:state.turn};
     clearHover();e.currentTarget.setPointerCapture(e.pointerId);
     e.currentTarget.dataset.held="true";
@@ -198,16 +210,26 @@ export default function Stage({heading,button,active,run,reduce,interact}:Props)
     state.moving=null;state.hover=-1;delete e.currentTarget.dataset.held;
     state.until=performance.now()+5800;
     const dx=e.clientX-d.x;
+    const mouseUp=e.type==="pointerup"&&e.pointerType==="mouse";
     if(d.which!==-1){
       if(state.turn!==state.target){
         state.from=state.turn;state.start=performance.now();state.duration=690;
       }
       if(!d.dragged&&e.type==="pointerup"){
         const shift=cycle(d.which-cycle(state.target)+1)-1;
-        if(shift){choose(state.target+shift);return}
+        if(shift){choose(state.target+shift);if(mouseUp)trackMouse(e);return}
         state.dest[d.which]=state.spins[d.which]+90;
       }
+      // Pointer capture can end with the cursor still on the same product.
+      // Resume at the released angle without waiting for another mouse event.
       state.hold=performance.now()+2100;
+      if(mouseUp){
+        trackMouse(e);
+        if(hit(e,art.current!,state.boxes,state.target)===d.which){
+          state.hold=0;
+          state.hover=d.which;
+        }
+      }
     }else{
       const shift=d.dragged&&e.type==="pointerup"&&Math.abs(dx)>22?-Math.sign(dx):0;
       choose(Math.round(d.turn)+shift);

@@ -17,31 +17,30 @@ const FADE_MS = 850;
 export default function Hero({config:c,name,featured,models}:{config:Site["hero"];name:string;featured:Featured[];models:boolean}){
   const {visibility:v}=useWebsite();
   const enabled=c.showBrands && (models || featured.length>0);
-  // Start the full opening interval only after a privacy choice is available.
   const decision = useStorageChoice();
   const waiting = decision == null;
   const frame=useRef<HTMLDivElement>(null);
+  const photo=useRef<HTMLImageElement>(null);
+  const [photoReady,setPhotoReady]=useState(false);
   const [brands,setBrands]=useState(false);
   const [paused,setPaused]=useState(false);
   const [reduce,setReduce]=useState(false);
-  const [visible,setVisible]=useState(false);
   const [inViewport,setInViewport]=useState(false);
   const [anchored,lock]=useState(false);
   const [stageInitialized,initializeStage]=useState(false);
 
+  // A cached or server-rendered image can finish before React attaches onLoad.
+  useEffect(()=>{setPhotoReady(!!photo.current?.complete)},[c.image]);
   useEffect(()=>{
     const media=matchMedia("(prefers-reduced-motion:reduce)");
     const update=()=>{setReduce(media.matches);setPaused(media.matches)};
     update();media.addEventListener("change",update);
-    let fraction=0;
-    const visibility=()=>{
-      setVisible(!document.hidden&&fraction>=.8);
-      setInViewport(!document.hidden&&fraction>0);
-    };
+    let onScreen=false;
+    const visibility=()=>setInViewport(!document.hidden&&onScreen);
     const observer=new IntersectionObserver(([entry])=>{
-      fraction=entry.intersectionRatio;
+      onScreen=entry.isIntersecting;
       visibility();
-    },{threshold:[0,.01,.8]});
+    });
     observer.observe(frame.current!);
     const jump=()=>{
       if(enabled && (location.hash==="#brands"||location.hash==="#packs")){lock(true);setBrands(true)}
@@ -55,9 +54,11 @@ export default function Hero({config:c,name,featured,models}:{config:Site["hero"
       document.removeEventListener("visibilitychange",visibility);
     };
   },[]);
-  const duration=brands?BRANDS_MS:c.seconds*1000;
-  const running=!waiting&&visible&&!paused;
-  const playing=enabled&&running&&!anchored;
+  // Give the opening photo its full interval after both load and cookie choice.
+  // Preparing the models can overlap that interval and must not delay the slide.
+  const duration=brands?BRANDS_MS:(c.seconds*1000||FAMILY_MS);
+  const running=!waiting&&inViewport&&!paused;
+  const playing=enabled&&running&&!anchored&&(brands||photoReady);
   // A mouse can reach a product during the crossfade. Keep the delayed start for touch devices.
   useEffect(()=>{
     if(!brands||!inViewport||stageInitialized)return;
@@ -75,7 +76,7 @@ export default function Hero({config:c,name,featured,models}:{config:Site["hero"
   const touch=useRef<{x:number;y:number}|null>(null);
   return <section className="pc-track" aria-label="Macron Health Care" id="welcome">
     <div className="pc-stop" id="brands" aria-hidden/>
-    <div className="pc-hero" ref={frame} data-brands={brands} data-playing={playing} data-waiting={waiting}
+    <div className="pc-hero" ref={frame} data-brands={brands} data-playing={playing} data-waiting={waiting||(!brands&&!photoReady)}
       style={{"--slide-time":duration+"ms","--scene-fade":FADE_MS+"ms"} as CSSProperties}
       onFocusCapture={e=>{if(e.target.matches(":focus-visible")&&!e.target.closest("[data-auto]"))setPaused(true)}}>
       <div className="pc-family pc-scene" aria-hidden={brands} inert={brands}
@@ -83,7 +84,8 @@ export default function Hero({config:c,name,featured,models}:{config:Site["hero"
         onTouchEnd={e=>{const v=touch.current;touch.current=null;if(!v)return;const t=e.changedTouches[0];if(Math.abs(v.x-t.clientX)>50&&Math.abs(v.y-t.clientY)<35)pick(true)}}>
         <picture className="pc-family-picture">
           {c.image==="/care/family-2560.webp" && <source media="(max-width:640px)" srcSet="/care/family-1640.webp"/>}
-          <img fetchPriority="high" src={c.image} srcSet={c.image==="/care/family-2560.webp"?"/care/family-1640.webp 1640w, /care/family-2560.webp 2560w":undefined} sizes="(max-width:1100px) 155vw,100vw" alt={c.alt}/>
+          <img ref={photo} onLoad={()=>setPhotoReady(true)} onError={()=>setPhotoReady(true)}
+            fetchPriority="high" src={c.image} srcSet={c.image==="/care/family-2560.webp"?"/care/family-1640.webp 1640w, /care/family-2560.webp 2560w":undefined} sizes="(max-width:1100px) 155vw,100vw" alt={c.alt}/>
         </picture>
         <div className="mc-boundary pc-first">
           <div className="pc-first-copy">
