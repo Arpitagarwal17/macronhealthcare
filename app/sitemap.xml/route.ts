@@ -1,0 +1,54 @@
+import { productSlug } from "@/data/productUrls";
+import { absoluteUrl, SITE_LAST_UPDATED } from "@/data/seo";
+import { content } from "@/lib/content";
+
+export const dynamic = "force-dynamic";
+
+const pages = [
+  "/", "/about", "/product-portfolio", "/doctor-presentation", "/company-info",
+  "/contact", "/privacy-policy", "/terms-and-conditions", "/cookie-policy",
+];
+
+function location(path: string) {
+  return absoluteUrl(path).replaceAll("&", "&amp;").replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;").replaceAll('"', "&quot;").replaceAll("'", "&apos;");
+}
+
+function entry(path: string, updated?: string, images: string[] = []) {
+  // Sitemap protocol fields must precede extensions such as image:image.
+  const lines = ["  <url>", `    <loc>${location(path)}</loc>`];
+  if (updated) {
+    const changed = Date.parse(updated);
+    if (Number.isFinite(changed)) {
+      lines.push(`    <lastmod>${new Date(changed).toISOString()}</lastmod>`);
+    }
+  }
+  for (const image of new Set(images.filter(Boolean))) {
+    lines.push(`    <image:image><image:loc>${location(image)}</image:loc></image:image>`);
+  }
+  lines.push("  </url>");
+  return lines.join("\n");
+}
+
+export async function GET() {
+  // Use the same published, visibility-filtered records as the product pages.
+  // The global save timestamp also changes for unrelated admin edits, so
+  // leave lastmod off pages without a reliable page-specific timestamp.
+  const { products } = await content();
+  const xml = [
+    '<?xml version="1.0" encoding="UTF-8"?>',
+    '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">',
+    ...pages.map(path => entry(path)),
+    ...products.map(product => entry(
+      "/product-portfolio/" + productSlug(product.slug),
+      product.updated || SITE_LAST_UPDATED.toISOString(),
+      [...(product.productImages ?? []).map(photo => photo.src), product.visualAidImage],
+    )),
+    "</urlset>",
+    "",
+  ].join("\n");
+  return new Response(xml, { headers: {
+    "Content-Type": "application/xml; charset=utf-8",
+    "Cache-Control": "public, max-age=0, must-revalidate",
+  } });
+}

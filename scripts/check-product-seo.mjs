@@ -271,6 +271,21 @@ try {
     check(!locations.includes(absolute(`/doctor-presentation/${productSlug(product.slug)}`)), "/sitemap.xml", `Duplicate visual-aid URL for ${productSlug(product.slug)} is included despite its product canonical`);
   }
   const blocks = [...sitemap.matchAll(/<url>([\s\S]*?)<\/url>/g)].map(m => m[1]);
+  check(sitemap.includes('xmlns:image="http://www.google.com/schemas/sitemap-image/1.1"'), "/sitemap.xml", "Missing image sitemap namespace");
+  check(blocks.length === locations.length, "/sitemap.xml", "Expected one page URL per entry");
+  for (const block of blocks) {
+    const url = decode(block.match(/<loc>(.*?)<\/loc>/)?.[1]);
+    const page = new URL(url);
+    check(page.origin === canonicalOrigin && !page.hash && !page.search, "/sitemap.xml", "Non-canonical URL " + url);
+    check(!/^\/(admin|api|basket)(?:\/|$)/.test(page.pathname), "/sitemap.xml", "Private URL " + url);
+    const images = [...block.matchAll(/<image:loc>(.*?)<\/image:loc>/g)].map(m => decode(m[1]));
+    check(new Set(images).size === images.length, url, "Duplicate sitemap image");
+    check(!/<image:image>[\s\S]*<lastmod>/.test(block), url, "Sitemap date must precede image extensions");
+    if (page.pathname.startsWith("/product-portfolio/")) {
+      const modified = Date.parse(block.match(/<lastmod>(.*?)<\/lastmod>/)?.[1] ?? "");
+      check(Number.isFinite(modified) && modified <= Date.now(), url, "Missing, invalid or future product date");
+    }
+  }
   for (const p of products) {
     const url = absolute("/product-portfolio/" + productSlug(p.slug));
     const block = blocks.find(b => b.includes("<loc>" + url + "</loc>")) || "";
@@ -278,7 +293,6 @@ try {
       check(block.includes("<image:loc>" + absolute(file) + "</image:loc>"), "/sitemap.xml", "Missing image " + file);
     }
   }
-  check(!locations.some((location) => hrefPath(location) === "/basket"), "/sitemap.xml", "Private presentation basket should not be in sitemap");
 } catch (error) { check(false, "/sitemap.xml", error.message); }
 
 try {
@@ -306,15 +320,23 @@ try {
   }
   const specific = groups.filter((item) => item.agents.includes("googlebot"));
   const applicable = specific.length ? specific : groups.filter((item) => item.agents.includes("*"));
-  for (const product of products) {
-    const route = `/product-portfolio/${productSlug(product.slug)}`;
+  function canCrawl(route) {
     const matching = applicable.flatMap((item) => item.rules).filter((rule) => {
       if (!rule.path) return false;
       const end = rule.path.endsWith("$");
       const pattern = rule.path.replace(/\$$/, "").split("*").map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join(".*");
       return new RegExp(`^${pattern}${end ? "$" : ""}`).test(route);
     }).sort((first, second) => second.path.length - first.path.length || Number(second.allow) - Number(first.allow));
-    check((!matching.length || matching[0].allow) === isRelease, "/robots.txt", `Unexpected robots rule for ${route}`);
+    return !matching.length || matching[0].allow;
+  }
+  for (const route of ["/admin", "/admin/", "/api/admin", "/basket"]) {
+    check(!canCrawl(route), "/robots.txt", `Private path allowed: ${route}`);
+  }
+  const publicPaths = ["/", "/product-portfolio", "/doctor-presentation", ...products.flatMap(p => [
+    `/product-portfolio/${productSlug(p.slug)}`, ...(p.productImages ?? []).map(photo => photo.src), p.visualAidImage,
+  ])];
+  for (const route of publicPaths.filter(Boolean)) {
+    check(canCrawl(route) === isRelease, "/robots.txt", `Unexpected robots rule for ${route}`);
   }
 } catch (error) { check(false, "/robots.txt", error.message); }
 
