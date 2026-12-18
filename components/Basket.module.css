@@ -116,3 +116,25 @@
  .buttons button:last-child{padding-inline:3px}
  .heading>svg{display:none}
 }
+
+@media (prefers-color-scheme: dark) {
+  .toolbar, .slide, .saved, .message, .dialog {
+    background:var(--surface); border-color:var(--line); box-shadow:var(--shadow);
+  }
+  .summary button, .description p, .field span, .formBody .check { color:var(--text-muted); }
+  .buttons button, .confirm button, .remove, .slide>button:first-child {
+    background:var(--surface-soft); border-color:var(--line-strong); color:var(--macron-blue);
+  }
+  .buttons button:hover, .confirm button:hover { background:var(--line); border-color:var(--macron-blue); }
+  .buttons button:first-child, .confirm button:last-child {
+    background:var(--action); color:white; border-color:transparent;
+  }
+  .buttons button:first-child:hover, .confirm button:last-child:hover { background:var(--action-hover); }
+  .description span, .message { color:var(--macron-teal); }
+  .summary button:hover, .remove:hover, .toolbar .error, .formBody p { color:var(--danger); }
+  .remove:hover { background:#442538; border-color:#875064; }
+  .field { background:var(--surface-soft); border-color:var(--line-strong); }
+  .field:focus-within { border-color:var(--macron-teal); }
+  .field input { background:var(--background); }
+  .check input { accent-color:var(--macron-teal); }
+}

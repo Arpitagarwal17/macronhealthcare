@@ -172,3 +172,42 @@ body:has(dialog[open],[aria-modal=true],.mc-headbar[data-search=true],.mc-headba
 @media(min-width:1191px){
  main .mc-whatsapp{display:none}
 }
+
+@media (prefers-color-scheme: dark) {
+  :root { --mc-deep:var(--foreground); }
+  html, body:has(.care) { background:var(--background); }
+  .mc-header {
+    background:#091b30;
+    box-shadow:0 1px 0 #739eca36,0 4px 22px #010c191a;
+  }
+  /* The original wordmark supports dark mode. Keep a white backing for
+     replacement logos uploaded with their own opaque, light background. */
+  .mc-brand:has(img[src="/care/macron-blue.svg"]),
+  .mc-wordmark:has(img[src="/care/macron-blue.svg"]) { background:transparent; }
+  .mc-wordmark:has(img[src="/care/macron-blue.svg"]) { padding:0; width:174px; margin-bottom:10px; }
+  .mc-brand:not(:has(img[src="/care/macron-blue.svg"])) { padding:5px 8px; border-radius:9px; }
+  .mc-nav a:is(:hover,[aria-current]) { color:var(--macron-teal); }
+  .mc-nav a::after { background:var(--macron-teal); }
+  .mc-icon, .mc-search[aria-expanded=true] {
+    color:var(--foreground); background:var(--surface-soft); border-color:var(--line);
+  }
+  .mc-icon:hover, .mc-search[aria-expanded=true]:hover, .mc-menu[aria-expanded=true],
+  #product-search .mc-icon { background:var(--action); border-color:var(--action); }
+  .mc-icon span:not(.search-words) { color:#07233e; background:var(--macron-teal); }
+  #product-search:not([hidden]) {
+    background:var(--surface); color:var(--macron-blue); border-color:var(--line-strong);
+  }
+  #product-search:not([hidden]):focus-within { border-color:var(--macron-teal); }
+  #product-search input::placeholder { color:var(--text-muted); }
+  .mc-footer {
+    background:linear-gradient(120deg,#05152970,#0623466e),radial-gradient(ellipse at 100% -55%,#1464a8,transparent 68%),
+      linear-gradient(114deg,#071d36,var(--mc-footer,#073d80));
+    border-top:1px solid var(--line);
+  }
+  .mc-back:hover { color:#062a58; }
+}
+@media (prefers-color-scheme: dark) and (max-width:839px) {
+  .mc-nav.mc-open { background:var(--surface); box-shadow:0 12px 48px #010b1c88,0 0 0 1px var(--line); }
+  .mc-nav a+a { border-color:var(--line); }
+  .mc-menu:not(:hover,[aria-expanded=true]) { background:transparent; }
+}

@@ -570,3 +570,40 @@
 }
 
 .pc-board:has(>div:only-child){grid-template-columns:minmax(0,1fr)}.pc-guide-play[hidden]{display:none!important}
+
+@media (prefers-color-scheme: dark) {
+  .care {
+    --ink:var(--foreground);
+    --aqua:var(--macron-teal);
+    --ocean:var(--macron-blue);
+    background:var(--background);
+  }
+  /* Light controls sit on the existing photo and 3D backgrounds. */
+  .pc-hero, .pc-about-hero, .pc-guide-play { --ink:#062a58; }
+  .pc-body, .pc-offices address { color:var(--text-muted); }
+  .pc-textlink { color:var(--macron-blue); border-color:var(--line-strong); }
+  .pc-textlink:hover { color:var(--aqua); border-color:currentColor; }
+  .pc-catalog, .pc-guides { background:var(--band); }
+  .pc-category a {
+    background:linear-gradient(140deg,#183654,#112942);
+    box-shadow:inset 0 0 0 1px #87b9ec29,var(--shadow);
+  }
+  .pc-category img {
+    box-sizing:border-box; padding:4%; border-radius:50%; background:white;
+    box-shadow:0 8px 20px #02112444;
+  }
+  .pc-category svg, .pc-offices p, .pc-guide-title[aria-expanded=false]:hover em { color:var(--aqua); }
+  .pc-category a:is(:hover,:focus-visible) {
+    box-shadow:inset 0 0 0 1px #72ded2ba,0 16px 36px -16px #010c1dab;
+  }
+  .pc-photo, .pc-guide-photos { background:var(--surface); }
+  .pc-history { background:var(--background); }
+  .pc-guide-switch { border-color:var(--line-strong); color:var(--macron-blue); }
+  .pc-guide-title[aria-expanded=true] .pc-guide-switch {
+    background:var(--aqua); border-color:var(--aqua); color:#072339;
+  }
+  .pc-guide-title[aria-expanded=false]:hover .pc-guide-switch { border-color:var(--aqua); color:var(--aqua); }
+  .pc-guide-rule { background:var(--line-strong); }
+  .pc-guide-rule i { background:var(--aqua); }
+  .pc-board .pc-offices:before, .pc-offices { border-color:var(--line); }
+}

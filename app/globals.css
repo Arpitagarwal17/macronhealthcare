@@ -3,7 +3,7 @@
 @tailwind utilities;
 
 :root {
-  color-scheme: light;
+  color-scheme: only light;
   --background: #f4f8fa;
   --surface: #ffffff;
   --surface-soft: #f4f8fa;
@@ -142,4 +142,55 @@ img {
     animation-iteration-count: 1 !important;
     transition: none !important;
   }
+}
+
+/* Match the OS before hydration. The browser should never auto-invert the
+   product artwork or the hero when the system changes appearance. */
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: only dark;
+    --background: #081728;
+    --surface: #10263e;
+    --surface-soft-rgb: 24 51 78;
+    --surface-soft: rgb(var(--surface-soft-rgb));
+    --foreground: #eff7ff;
+    --text-muted-rgb: 185 206 227;
+    --text-muted: rgb(var(--text-muted-rgb));
+    --line-rgb: 44 72 100;
+    --line: rgb(var(--line-rgb));
+    --macron-blue-rgb: 150 209 255;
+    --macron-blue: rgb(var(--macron-blue-rgb));
+    --macron-teal-rgb: 118 229 211;
+    --macron-teal: rgb(var(--macron-teal-rgb));
+    --macron-teal-dark-rgb: var(--macron-teal-rgb);
+    --macron-teal-dark: var(--macron-teal);
+    --action: #135ca7;
+    --action-hover: #076e75;
+    --accent-surface: #103f49;
+    --line-strong: #507395;
+    --danger: #ffadba;
+    --shadow: 0 10px 30px -14px #01081296;
+    --band: radial-gradient(ellipse at 100% 100%, #103a483d, transparent 62%),
+            linear-gradient(120deg, #0d2137, #102a46 75%, #103047);
+  }
+  ::selection { background: #205f82; color: #fff; }
+  .premium-panel, .surface-card, .secondary-button, .icon-button {
+    background-color: var(--surface);
+    box-shadow: var(--shadow);
+  }
+  .secondary-button, .icon-button { border-color: var(--line-strong); }
+  .primary-button, .skip-link { background-color: var(--action); }
+  .whatsapp-button, .primary-button:hover { background-color: var(--action-hover); }
+  .whatsapp-button:hover { background-color: var(--action); }
+  .secondary-button:hover, .icon-button:hover { background-color: var(--surface-soft); }
+  .text-red-700 { color: var(--danger); }
+  .bg-red-50, .hover\:bg-red-50:hover { background-color: #442538; }
+  .border-red-200 { border-color: #875064; }
+  .hover\:bg-red-100:hover { background-color: #58283c; }
+  .hover\:text-red-700:hover { color: var(--danger); }
+  .hover\:bg-white:hover { background-color: var(--surface); }
+  .mc-presentation { background: var(--background); }
+  .mc-presentation header { background: var(--surface); }
+  .mc-presentation header button { background: var(--surface-soft); }
+  .mc-slide-frame { background: #061321; }
 }

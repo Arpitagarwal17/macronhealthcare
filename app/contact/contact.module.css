@@ -56,3 +56,14 @@
  .symbol {width:37px;height:37px}
  .locations {padding:24px 19px}
 }
+
+@media (prefers-color-scheme: dark) {
+  .channels, .channels li, .location+.location { border-color:var(--line); }
+  .channels a>svg, .symbol, .location a { color:var(--macron-blue); }
+  .symbol { background:var(--surface-soft); }
+  .channels a:is(:hover,:focus-visible) .symbol { background:var(--action); }
+  .label, .location address { color:var(--text-muted); }
+  .locations { background:var(--band); }
+  .locations:before { opacity:.35; }
+  .office, .location a:hover { color:var(--macron-teal); }
+}

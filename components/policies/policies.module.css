@@ -47,3 +47,19 @@
  .part>p {margin-top:12px}
 }
 @media(max-height:620px){.contents{position:static}}
+
+@media (prefers-color-scheme: dark) {
+  .policy { background:var(--background); }
+  .masthead { background:var(--band); }
+  .masthead:after { opacity:.38; }
+  .brand, .contents p, .masthead em { color:var(--macron-teal); }
+  .date, .contents a, .part { color:var(--text-muted); }
+  .contents li, .part+.part { border-color:var(--line); }
+  .contents details { background:var(--surface); }
+  .part>p a { color:var(--macron-blue); }
+  .contents a:hover, .part>p a:hover { color:var(--macron-teal); }
+  .contents a[aria-current] {
+    border-color:var(--macron-teal); color:var(--macron-teal);
+    background:linear-gradient(90deg,var(--accent-surface),transparent);
+  }
+}

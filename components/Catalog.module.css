@@ -259,3 +259,42 @@
  .reveal[data-in=waiting]{opacity:1}
  .catalog *,.catalog *:before,.catalog *:after{animation:none!important;transition:none!important}
 }
+
+@media (prefers-color-scheme: dark) {
+  .catalog {
+    --line-color:var(--line);
+    --text:var(--text-muted);
+    background:var(--background);
+  }
+  .filters, .card, .options {
+    background:var(--surface); border-color:var(--line); box-shadow:var(--shadow);
+  }
+  .filters:focus-within, .card:hover {
+    border-color:var(--line-strong); box-shadow:0 12px 32px -14px #0009;
+  }
+  .search, .trigger svg, .applied button, .shortcuts a, .shortcuts button,
+  .empty button, .composition button, .view, .enquiry { color:var(--macron-blue); }
+  .search input::placeholder, .status, .fallback { color:var(--text-muted); }
+  .search:focus-within, .trigger:is([data-active=true],[aria-expanded=true],:hover),
+  .shortcuts a:hover, .applied button:hover, .empty button:hover, .view:hover,
+  .brand a:hover, .brand span, .empty>svg { color:var(--macron-teal); }
+  .search button, .enquiry, .shortcuts button, .empty button {
+    color:var(--macron-blue); background:var(--surface-soft); border-color:var(--line-strong);
+  }
+  .options button:hover, .search button:hover { background:var(--line); }
+  .shortcuts button:enabled:hover { color:var(--macron-teal); border-color:currentColor; }
+  .groupHeading i { background:var(--line); }
+  .actions { border-color:var(--line); }
+  .enquiry:hover, .actions button { color:white; background:var(--action); }
+  .actions button:hover { background:var(--action-hover); }
+  .options button[aria-checked=true], .shortcuts button:disabled, .actions button[aria-pressed=true] {
+    background:var(--accent-surface); color:var(--macron-teal); border-color:var(--line-strong);
+  }
+  .card[data-selected=true], .card[data-selected=true]:hover {
+    border-color:var(--macron-teal); box-shadow:0 0 0 2px #76e5d325;
+  }
+  /* Keep the catalogue photography on its own white mount. */
+  .picture, .card[data-aid=true] .picture {
+    margin:10px 10px 0; padding:0; border-radius:14px; border:0;
+  }
+}

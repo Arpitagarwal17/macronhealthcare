@@ -106,3 +106,24 @@ h1.title {font-size:clamp(45px,4.15vw,67px);letter-spacing:-.037em;line-height:1
 .info:empty,.info:has(>.actions:only-child>div:empty:only-child){display:none}
 .info>.actions:first-child{border-top:0;margin-top:0;padding-top:0}
 .info>dl:first-child,.info>p:first-child{margin-top:0}
+
+@media (prefers-color-scheme: dark) {
+  .page, .visual [role=dialog] { background:var(--background); }
+  .info, .related a, .basket :global(.surface-card) {
+    background:var(--surface); border-color:var(--line); box-shadow:var(--shadow);
+  }
+  .visual>button { border-color:var(--line); box-shadow:var(--shadow); }
+  .visual>button>span { color:var(--foreground); background:var(--surface); }
+  .visual figcaption, .info li, .info>p { color:var(--text-muted); }
+  .info li:before { background:var(--macron-teal); }
+  .actions { border-color:var(--line); }
+  .actions :global(.whatsapp-button), .actions :global(.primary-button) { background:var(--action); }
+  .actions :global(.secondary-button) {
+    border-color:var(--line-strong); color:var(--macron-blue); background:var(--surface-soft);
+  }
+  .actions :global(.secondary-button):hover { background:var(--line); border-color:var(--macron-blue); }
+  .info>p a, .related svg { color:var(--macron-blue); }
+  .related p { color:var(--macron-teal); }
+  .related h2:after { background:var(--line); }
+  .related img { background:white; border-color:var(--line); }
+}

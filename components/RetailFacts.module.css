@@ -25,3 +25,10 @@
 .compact>div[data-field=packSize]:last-child,.detail>div[data-field=packSize]:last-child{flex-basis:auto}
 .compact>div[data-field=gst],.detail>div[data-field=gst]{flex-shrink:0}
 @media(max-width:450px){.compact dd{font-size:14px}.compact>div:not(:last-child){padding-right:8px}.compact>div+div{padding-left:8px}.detail{column-gap:12px}}
+
+@media (prefers-color-scheme: dark) {
+  .compact, .detail { --fact-line:var(--line); }
+  .compact dt, .detail dt { color:var(--text-muted); }
+  .compact [data-field=mrp] dd, .detail [data-field=mrp] dd { color:var(--macron-blue); }
+  .detail { background:var(--surface-soft); }
+}

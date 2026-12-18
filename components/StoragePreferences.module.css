@@ -115,3 +115,23 @@ label.row {cursor:pointer}
 }
 @media(prefers-reduced-motion:reduce){.dialog[open]{animation:none}.dialog *,.dialog *:before{transition:none}}
 @media(forced-colors:active){.row input{appearance:auto}.row input:before{display:none}}
+
+@media (prefers-color-scheme: dark) {
+  .dialog { background:var(--surface); box-shadow:0 20px 70px #01081791,0 0 0 1px var(--line); }
+  .dialog::backdrop { background:#010c1bb8; }
+  .dialog[data-mode="prompt"] {
+    background:linear-gradient(118deg,#0e2948 0%,#10365d 75%,#10446a);
+    border-color:#497391;
+  }
+  .dialog[data-mode="prompt"]::backdrop { background:#010c1b61; }
+  .actions button { background:#e5f3ff; }
+  .head h2 svg, .always { color:var(--macron-teal); }
+  .close { background:var(--surface-soft); color:var(--macron-blue); }
+  .close:hover { background:var(--line); }
+  .row { border-color:var(--line); }
+  .sheet p, .detail, .setting { color:var(--text-muted); }
+  .row input:checked { background:#04978e; }
+  .save, .manage { background:var(--action); }
+  .save:hover, .manage:hover { background:var(--action-hover); }
+  .summary { background:var(--band); }
+}

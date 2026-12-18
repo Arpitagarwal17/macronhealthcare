@@ -213,21 +213,24 @@ export default function PresentationViewer({
     <div
       ref={dialogRef}
       tabIndex={-1}
-      className="fixed inset-0 z-[80] h-[100dvh] bg-white text-ink"
+      className="mc-presentation fixed inset-0 z-[80] h-[100dvh] bg-white text-ink"
       role="dialog"
       aria-modal="true"
       aria-label="Visual aid presentation"
     >
       <div className="flex h-full min-h-0 flex-col">
         <header className="flex min-h-16 items-center justify-between gap-3 border-b border-line bg-white px-4 pb-2 pt-[calc(0.5rem+env(safe-area-inset-top))] sm:px-6">
-          <Image
-            src="/logo.png"
-            alt="Macron Health Care logo"
-            width={210}
-            height={85}
-            sizes="220px"
-            className="h-11 w-auto max-w-[170px] object-contain sm:h-14 sm:max-w-[220px]"
-          />
+          <picture className="contents">
+            <source media="(prefers-color-scheme: dark)" srcSet="/care/macron-blue.svg" />
+            <Image
+              src="/logo.png"
+              alt="Macron Health Care logo"
+              width={210}
+              height={85}
+              sizes="220px"
+              className="h-11 w-auto max-w-[170px] object-contain sm:h-14 sm:max-w-[220px]"
+            />
+          </picture>
           <div className="flex items-center gap-2">
             <span className="rounded-full border border-blue/15 bg-porcelain px-3 py-1.5 text-sm font-bold text-blue">
               Product {currentIndex + 1} of {products.length}
@@ -288,7 +291,7 @@ export default function PresentationViewer({
           }}
           onTouchCancel={resetTouch}
         >
-          <div className="relative min-h-0 flex-1 overflow-hidden rounded-[1rem] border border-line bg-white">
+          <div className="mc-slide-frame relative min-h-0 flex-1 overflow-hidden rounded-[1rem] border border-line bg-white">
             <Image
               src={currentProduct.visualAidImage}
               alt={getProductImageAlt(currentProduct)}

@@ -58,3 +58,11 @@
 @media(prefers-reduced-motion:reduce) {
   .section * {animation:none!important;transition:none!important;clip-path:none!important}
 }
+
+@media (prefers-color-scheme: dark) {
+  .section { background:var(--band); }
+  .photo { background:var(--surface); }
+  .copy li p { color:var(--text-muted); }
+  .approach { background:var(--surface-soft); border-color:var(--line-strong); }
+  .approach:is(:hover,:focus-visible) { background:var(--action); border-color:var(--macron-blue); }
+}
