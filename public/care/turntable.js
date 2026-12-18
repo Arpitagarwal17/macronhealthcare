@@ -1,7 +1,8 @@
 // Turntable frames rendered locally from the same three models as the WebGL scene.
-window.macronStage = async function (canvas) {
+window.macronTurntable = async function (canvas, compact=false) {
   const ctx=canvas.getContext('2d',{alpha:true});
-  const [wide,narrow,...models]=await Promise.all(['plate','plate-narrow','turn0','turn1','turn2'].map(async key=>{
+  const prefix=compact?'quick-turn':'turn';
+  const [wide,narrow,...models]=await Promise.all(['plate','plate-narrow',prefix+0,prefix+1,prefix+2].map(async key=>{
     const img=new Image();
     img.src='/care/'+key+'.webp';
     await img.decode();
@@ -43,5 +44,5 @@ window.macronStage = async function (canvas) {
     }
     return boxes;
   }
-  return {draw,dispose(){models.length=0;canvas.width=1;canvas.height=1;}};
+  return {draw,frameDegrees:10,dispose(){models.length=0;canvas.width=1;canvas.height=1;}};
 };

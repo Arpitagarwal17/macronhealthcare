@@ -65,12 +65,12 @@
 .pc-hero[data-brands=false] .pc-stage-wrap{transform:translateY(12px)}
 .pc-stage-wrap:before{content:"";position:absolute;top:74%;left:9%;width:82%;height:24%;border-radius:50%;background:#03193663;filter:blur(24px);z-index:-1}
 .pc-plate,.pc-plate canvas,.pc-backup,.pc-backup img{display:block;position:absolute;inset:0;width:100%;height:100%;user-select:none;-webkit-user-select:none}
-.pc-plate{touch-action:pan-y;cursor:grab;-webkit-tap-highlight-color:transparent}
+.pc-plate{touch-action:pan-y pinch-zoom;cursor:grab;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none}
 .pc-plate[data-held]{cursor:grabbing}
 .pc-plate canvas,.pc-backup{pointer-events:none}
 .pc-plate canvas{opacity:0}
-.pc-plate[data-ready=true] .pc-backup{visibility:hidden;transition:visibility 0s .17s}
-.pc-plate[data-ready=true] canvas{opacity:1;transition:opacity .16s ease-out}
+.pc-plate[data-ready=true] .pc-backup{visibility:hidden}
+.pc-plate[data-layer=main] .pc-main,.pc-plate[data-layer=quick] .pc-quick{opacity:1}
 .pc-stage-heading{position:absolute;bottom:99%;text-align:center;left:0;right:0}
 .pc-stage-heading h2{font-size:clamp(32px,min(4.2vw,6.1svh),66px);font-weight:565;line-height:1.09;letter-spacing:-.034em}
 .pc-stage-heading em{color:var(--teal);font-size:1.055em}

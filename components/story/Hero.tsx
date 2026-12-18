@@ -5,7 +5,7 @@ import PhotoStage, { type Featured } from "./PhotoStage";
 import type {Site} from "@/lib/content";
 import Link from "next/link";
 import {useEffect,useRef,useState} from "react";
-import type {CSSProperties} from "react";
+import type {CSSProperties,PointerEvent} from "react";
 import { ArrowRight,ArrowDown,Pause,Play } from "lucide-react";
 import Stage from "./Stage";
 import { useStorageChoice } from "@/components/StoragePreferences";
@@ -21,13 +21,16 @@ export default function Hero({config:c,name,featured,models}:{config:Site["hero"
   const waiting = decision == null;
   const frame=useRef<HTMLDivElement>(null);
   const photo=useRef<HTMLImageElement>(null);
+  const mouse=useRef<{clientX:number;clientY:number}|null>(null);
+  function rememberMouse(e:PointerEvent<HTMLDivElement>){
+    if(e.pointerType==="mouse")mouse.current={clientX:e.clientX,clientY:e.clientY};
+  }
   const [photoReady,setPhotoReady]=useState(false);
   const [brands,setBrands]=useState(false);
   const [paused,setPaused]=useState(false);
   const [reduce,setReduce]=useState(false);
   const [inViewport,setInViewport]=useState(false);
   const [anchored,lock]=useState(false);
-  const [stageInitialized,initializeStage]=useState(false);
 
   // A cached or server-rendered image can finish before React attaches onLoad.
   useEffect(()=>{setPhotoReady(!!photo.current?.complete)},[c.image]);
@@ -59,13 +62,6 @@ export default function Hero({config:c,name,featured,models}:{config:Site["hero"
   const duration=brands?BRANDS_MS:(c.seconds*1000||FAMILY_MS);
   const running=!waiting&&inViewport&&!paused;
   const playing=enabled&&running&&!anchored&&(brands||photoReady);
-  // A mouse can reach a product during the crossfade. Keep the delayed start for touch devices.
-  useEffect(()=>{
-    if(!brands||!inViewport||stageInitialized)return;
-    if(anchored||reduce||matchMedia("(any-hover: hover) and (any-pointer: fine)").matches){initializeStage(true);return}
-    const id=window.setTimeout(()=>initializeStage(true),FADE_MS+32);
-    return ()=>window.clearTimeout(id);
-  },[brands,inViewport,stageInitialized,anchored,reduce]);
   useEffect(()=>{
     if(!playing)return;
     const id=window.setTimeout(()=>setBrands(!brands),duration);
@@ -78,6 +74,8 @@ export default function Hero({config:c,name,featured,models}:{config:Site["hero"
     <div className="pc-stop" id="brands" aria-hidden/>
     <div className="pc-hero" ref={frame} data-brands={brands} data-playing={playing} data-waiting={waiting||(!brands&&!photoReady)}
       style={{"--slide-time":duration+"ms","--scene-fade":FADE_MS+"ms"} as CSSProperties}
+      onPointerEnter={rememberMouse} onPointerMoveCapture={rememberMouse}
+      onPointerLeave={e=>{if(e.pointerType==="mouse")mouse.current=null}}
       onFocusCapture={e=>{if(e.target.matches(":focus-visible")&&!e.target.closest("[data-auto]"))setPaused(true)}}>
       <div className="pc-family pc-scene" aria-hidden={brands} inert={brands}
         onTouchStart={e=>{const t=e.touches[0];touch.current={x:t.clientX,y:t.clientY}}}
@@ -97,7 +95,7 @@ export default function Hero({config:c,name,featured,models}:{config:Site["hero"
         </div>
       </div>
       {enabled && <div className="pc-brands pc-scene" aria-hidden={!brands} inert={!brands}>
-        {models ? <Stage heading={c.brandTitle} button={c.view} active={brands&&inViewport&&stageInitialized} run={running} reduce={reduce} interact={interact}/> : <PhotoStage heading={c.brandTitle} items={featured} playing={running&&brands} interact={interact}/>}
+        {models ? <Stage heading={c.brandTitle} button={c.view} active={brands&&inViewport} run={running} reduce={reduce} interact={interact} mouse={mouse}/> : <PhotoStage heading={c.brandTitle} items={featured} playing={running&&brands} interact={interact}/>}
       </div>}
       <div className="mc-boundary pc-bottom">
         {enabled?<div className="pc-tabs" role="group" aria-label="Choose a slide">

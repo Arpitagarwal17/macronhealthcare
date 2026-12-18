@@ -33,4 +33,12 @@ for (const url of sources) {
       .webp({quality: 93, effort: 5}).toFile(dst);
   }
 }
+// A 6 × 6 sheet of the same model at ten-degree intervals is enough for
+// immediate interaction if the main renderer is late on a cold connection.
+for (const index of [0, 1, 2]) {
+  await sharp(`public/care/turn${index}.webp`)
+    .resize(6 * 216, 6 * 216)
+    .webp({quality: 80, effort: 5})
+    .toFile(`public/care/quick-turn${index}.webp`);
+}
 console.log(`Prepared ${sources.size} carousel textures in ${directory}`);
