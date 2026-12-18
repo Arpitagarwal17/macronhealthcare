@@ -58,11 +58,10 @@ export default function Hero({config:c,name,featured,models}:{config:Site["hero"
   const duration=brands?BRANDS_MS:c.seconds*1000;
   const running=!waiting&&visible&&!paused;
   const playing=enabled&&running&&!anchored;
-  // Crossfade to the pre-rendered first frame before starting the WebGL renderer.
-  // A direct selection or a reduced-motion preference skips the delay.
+  // A mouse can reach a product during the crossfade. Keep the delayed start for touch devices.
   useEffect(()=>{
     if(!brands||!inViewport||stageInitialized)return;
-    if(anchored||reduce){initializeStage(true);return}
+    if(anchored||reduce||matchMedia("(any-hover: hover) and (any-pointer: fine)").matches){initializeStage(true);return}
     const id=window.setTimeout(()=>initializeStage(true),FADE_MS+32);
     return ()=>window.clearTimeout(id);
   },[brands,inViewport,stageInitialized,anchored,reduce]);

@@ -24,16 +24,29 @@ function loadFactory(webgl:boolean){
 }
 import {Title} from "./Headline";
 type Props={heading:string;button:string;active:boolean;run:boolean;reduce:boolean;interact:()=>void};
+type MousePoint=Pick<PointerEvent,"clientX"|"clientY">;
+function hit(point:MousePoint,canvas:HTMLCanvasElement,boxes:number[][]){
+  if(!boxes.length)return -1;
+  const b=canvas.getBoundingClientRect();
+  if(!b.width||!b.height)return -1;
+  const x=(point.clientX-b.left)/b.width,y=(point.clientY-b.top)/b.height;
+  let nearest=-1,depth=-Infinity;
+  boxes.forEach(([l,t,w,h,z],i)=>{
+    if(z>depth&&x>=l&&x<=l+w&&y>=t&&y<=t+h){nearest=i;depth=z}
+  });
+  return nearest;
+}
 type Drag={id:number;x:number;y:number;which:number;angle:number;turn:number;dragged:boolean};
 export default function Stage({heading,button,active,run,reduce,interact}:Props){
   const [selected,select]=useState(1);
   const [ready,setReady]=useState(false);
   const art=useRef<HTMLCanvasElement>(null);
-  const props=useRef({active,run,reduce});
-  props.current={active,run,reduce};
+  const props=useRef({active,run,reduce,interact});
+  props.current={active,run,reduce,interact};
   const model=useRef({
     turn:1,target:1,from:1,start:0,duration:0,spins:[0,0,0],dest:[0,0,0],hover:-1,hold:0,
-    until:0,moving:null as Drag|null,boxes:[] as number[][],dirty:true
+    until:0,moving:null as Drag|null,boxes:[] as number[][],dirty:true,
+    mouse:null as MousePoint|null,checkHover:false
   });
   const state=model.current;
   const wake=useRef<(()=>void)|null>(null);
@@ -45,14 +58,14 @@ export default function Stage({heading,button,active,run,reduce,interact}:Props)
     state.target=n;select(cycle(n));
     state.until=now+5500;
     state.hold=0;
-    state.dest.fill(0);state.hover=-1;
+    state.dest.fill(0);clearHover();
     if(reduce)state.turn=n;
     state.dirty=true;
   }
   useEffect(()=>{
     if(active){state.until=performance.now()+5350;state.dirty=true;wake.current?.()}
     else{
-      state.hover=-1;state.hold=0;state.moving=null;
+      clearHover();state.boxes=[];state.hold=0;state.moving=null;
       state.dest.fill(0);state.spins.fill(0);state.turn=state.target=1;select(1);
     }
   },[active,state]);
@@ -65,7 +78,7 @@ export default function Stage({heading,button,active,run,reduce,interact}:Props)
     const canvas=art.current!;
     const lost=()=>{setReady(false);scene?.dispose();scene=undefined};
     canvas.addEventListener("webglcontextlost",lost);
-    const resize=new ResizeObserver(()=>{state.dirty=true});
+    const resize=new ResizeObserver(()=>{state.dirty=true;state.checkHover=true});
     resize.observe(canvas);
     let loading=false;
     const init=async()=>{
@@ -88,12 +101,23 @@ export default function Stage({heading,button,active,run,reduce,interact}:Props)
       if(!active||document.hidden||!scene)return;
       raf=requestAnimationFrame(draw);
       const dt=Math.min(75,now-then);then=now;
+      // The first pointer event can arrive while only the poster is visible.
+      // Keep it pending until the renderer has projected all three hit boxes.
+      if(state.checkHover&&state.mouse&&!state.moving&&state.boxes.length){
+        state.checkHover=false;
+        const h=hit(state.mouse,canvas,state.boxes);
+        if(h!==state.hover){
+          state.hover=h;
+          if(h>=0){props.current.interact();state.dest[h]=state.spins[h]}
+        }
+      }
       if(!run||state.moving||state.hover!==-1)state.until=Math.max(state.until,now+2600);
       if(scene&&painted&&run&&now>=state.until&&!state.moving&&state.hover===-1){
         state.from=state.turn;state.start=now;state.duration=1370;
         state.target++;
         select(cycle(state.target));state.until=now+5500;
       }
+      const projectionChanged=state.dirty||state.turn!==state.target;
       let change=state.dirty;
       if(!state.moving&&state.turn!==state.target){
         const t=reduce?1:Math.max(0,Math.min(1,(now-state.start)/Math.max(1,state.duration)));
@@ -111,46 +135,50 @@ export default function Stage({heading,button,active,run,reduce,interact}:Props)
       if(!scene||!change)return;
       try{
         state.boxes=scene.draw(state.turn,state.spins);state.dirty=false;
+        if(projectionChanged&&state.mouse)state.checkHover=true;
         if(!painted){painted=true;state.until=performance.now()+5350;setReady(true)}
       }catch{lost()}
     }
-    // Keep rendering and model decoding out of the family slide and normal page scroll.
+    // Preparation may run while the family slide is visible. Only draw an active stage.
     wake.current=()=>{
-      if(!props.current.active||stopped)return;
+      if(stopped)return;
       if(!loading)void init();
-      if(scene&&!raf)raf=requestAnimationFrame(draw);
+      if(props.current.active&&scene&&!raf)raf=requestAnimationFrame(draw);
     };
-    wake.current();
+    if(props.current.active)wake.current();
     return ()=>{stopped=true;wake.current=null;cancelAnimationFrame(raf);resize.disconnect();scene?.dispose();canvas.removeEventListener("webglcontextlost",lost)};
   },[state]);
 
-  function hit(e:ReactPointerEvent){
-    const b=art.current!.getBoundingClientRect(),x=(e.clientX-b.left)/b.width,y=(e.clientY-b.top)/b.height;
-    if(!ready||!state.boxes.length)return -1;
-    return [0,1,2].sort((a,b)=>state.boxes[b][4]-state.boxes[a][4]).find(i=>{
-      const [l,t,w,h]=state.boxes[i];return x>=l&&x<=l+w&&y>=t&&y<=t+h;
-    })??-1;
+  useEffect(()=>{
+    if(active||!run||reduce||!matchMedia("(any-hover: hover) and (any-pointer: fine)").matches)return;
+    const prepare=()=>{if(!document.hidden)wake.current?.()};
+    if(typeof window.requestIdleCallback==="function"){
+      const task=window.requestIdleCallback(prepare,{timeout:1200});
+      return ()=>window.cancelIdleCallback(task);
+    }
+    const timer=window.setTimeout(prepare,500);
+    return ()=>window.clearTimeout(timer);
+  },[active,run,reduce]);
+
+  function clearHover(){
+    state.mouse=null;state.checkHover=false;state.hover=-1;
+  }
+  function trackMouse(e:ReactPointerEvent<HTMLDivElement>){
+    if(e.pointerType!=="mouse"||state.moving)return;
+    state.mouse={clientX:e.clientX,clientY:e.clientY};
+    state.checkHover=true;
   }
   function down(e:ReactPointerEvent<HTMLDivElement>){
     if(!e.isPrimary||e.button!==0)return;
     interact();
-    const which=hit(e);
+    const which=hit(e,art.current!,state.boxes);
     state.moving={id:e.pointerId,x:e.clientX,y:e.clientY,which,dragged:false,angle:state.spins[which]||0,turn:state.turn};
-    state.hover=-1;e.currentTarget.setPointerCapture(e.pointerId);
+    clearHover();e.currentTarget.setPointerCapture(e.pointerId);
     e.currentTarget.dataset.held="true";
   }
   function move(e:ReactPointerEvent<HTMLDivElement>){
     const d=state.moving;
-    if(!d){
-      if(e.pointerType==="mouse"&&Math.abs(e.movementX)+Math.abs(e.movementY)>0){
-        const h=hit(e);
-        if(h!==state.hover){
-          state.hover=h;
-          if(h>=0){interact();state.dest[h]=state.spins[h]}
-        }
-      }
-      return;
-    }
+    if(!d){trackMouse(e);return}
     if(d.id!==e.pointerId)return;
     const dx=e.clientX-d.x,dy=e.clientY-d.y;
     if(!d.dragged&&(Math.abs(dx)<5||Math.abs(dy)>Math.abs(dx)*1.15))return;
@@ -191,8 +219,9 @@ export default function Stage({heading,button,active,run,reduce,interact}:Props)
     <div className="pc-stage-wrap">
       <div className="pc-stage-heading"><h2><Title text={heading}/></h2></div>
       <div className="pc-plate" data-ready={ready}
-        onPointerDown={down} onPointerMove={move} onPointerUp={release} onLostPointerCapture={release} onPointerCancel={release}
-        onPointerLeave={()=>{state.hover=-1}} onDragStart={e=>e.preventDefault()}>
+        onPointerEnter={trackMouse} onPointerDown={down} onPointerMove={move} onPointerUp={release}
+        onLostPointerCapture={release} onPointerCancel={e=>{clearHover();release(e)}}
+        onPointerLeave={clearHover} onDragStart={e=>e.preventDefault()}>
         <picture className="pc-backup">
           <source media="(max-width:720px) and (orientation:portrait)" srcSet={"/care/stage-small"+selected+".webp"}/>
           <img src={"/care/stage"+selected+".webp"} alt="Hepta-Mac, Lycron and Macron Oil on a circular display" draggable={false} fetchPriority="low"/>
