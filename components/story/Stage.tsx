@@ -1,10 +1,7 @@
 "use client";
 import {useEffect,useRef,useState} from "react";
-import type {PointerEvent as ReactPointerEvent,RefObject} from "react";
-import {ArrowRight,ChevronLeft,ChevronRight} from "lucide-react";
-import Link from "next/link";
+import type {PointerEvent as ReactPointerEvent} from "react";
 import {packs} from "./Collection";
-import {Title} from "./Headline";
 
 const brands=[packs[0],packs[2],packs[1]];
 const FULL_TURN=360;
@@ -32,7 +29,7 @@ function loadFactory(webgl:boolean){
   }).catch(error=>{delete loaders[key];throw error});
 }
 type MousePoint=Pick<PointerEvent,"clientX"|"clientY">;
-type Props={heading:string;button:string;showing:boolean;inViewport:boolean;run:boolean;reduce:boolean;mouse:RefObject<MousePoint|null>};
+type Props={active:boolean;run:boolean;reduce:boolean};
 function hit(point:MousePoint,canvas:HTMLCanvasElement,boxes:number[][],front:number){
   const b=canvas.getBoundingClientRect();
   if(!b.width||!b.height)return -1;
@@ -55,8 +52,7 @@ function hit(point:MousePoint,canvas:HTMLCanvasElement,boxes:number[][],front:nu
   return nearest;
 }
 type Drag={id:number;x:number;y:number;which:number;angle:number;turn:number;dragged:boolean;touch:boolean;started:number};
-export default function Stage({heading,button,showing,inViewport,run,reduce,mouse}:Props){
-  const active=showing&&inViewport;
+export default function Stage({active,run,reduce}:Props){
   const [selected,select]=useState(1);
   const [layer,setLayer]=useState<"poster"|"main"|"quick">("poster");
   const art=useRef<HTMLCanvasElement>(null);
@@ -80,21 +76,14 @@ export default function Stage({heading,button,showing,inViewport,run,reduce,mous
   }
   useEffect(()=>{
     if(active){
-      // Some browsers only emit pointerenter when the fade ends. Test a mouse
-      // already resting over the intro on the very first product frame.
-      if(mouse.current&&!state.moving){state.mouse=mouse.current;state.checkHover=true}
+      if(state.mouse&&!state.moving)state.checkHover=true;
       state.dirty=true;wake.current?.();
     }
     else{
       clearHover();state.moving=null;
       if(art.current?.parentElement)delete art.current.parentElement.dataset.held;
-      // Scrolling away or switching tabs should only suspend the animation.
-      if(!showing){
-        state.boxes=[];state.centerDegrees=0;state.holdUntil.fill(0);
-        state.spins.fill(0);state.turn=state.target=1;select(1);
-      }
     }
-  },[active,showing,state,mouse]);
+  },[active,state]);
 
   useEffect(()=>{
     let stopped=false,scene:Art|undefined,raf=0,backupTimer=0;
@@ -110,8 +99,7 @@ export default function Stage({heading,button,showing,inViewport,run,reduce,mous
     }
     function install(next:Art,main:boolean){
       if(stopped||(!main&&mainReady)){next.dispose();return}
-      // Draw the initial view behind the photo. Promote the full scene at the
-      // current angles so a drag that began on the lighter frames continues.
+      // Keep the current angles if a drag began on the lightweight preview.
       let boxes:number[][];
       try{boxes=next.draw(state.turn,state.spins)}
       catch(error){next.dispose();throw error}
@@ -222,11 +210,9 @@ export default function Stage({heading,button,showing,inViewport,run,reduce,mous
     return ()=>{stopped=true;wake.current=null;window.clearTimeout(backupTimer);cancelAnimationFrame(raf);resize.disconnect();scene?.dispose();canvas.removeEventListener("webglcontextlost",lost)};
   },[state]);
 
-  // Use the whole introduction on phones and desktops. Animation stays
-  // suspended until the product slide is actually on screen.
+  // Prepare the first frame below the hero. Spin only while the products are visible.
   useEffect(()=>{
     if(active||!run)return;
-    // Let the intro start its countdown before creating a graphics context.
     const timer=window.setTimeout(()=>wake.current?.(),0);
     return ()=>window.clearTimeout(timer);
   },[active,run]);
@@ -285,33 +271,27 @@ export default function Stage({heading,button,showing,inViewport,run,reduce,mous
     if(d.which!==-1)state.holdUntil[d.which]=performance.now()+2100;
     if(released)trackMouse(e);
   }
-  const back=()=>choose(state.target-1),next=()=>choose(state.target+1);
-  return <div className="pc-stage" role="region" aria-roledescription="carousel" aria-label="Featured brands"
-    onKeyDown={e=>{if(!active)return;if(e.key==="ArrowLeft"){e.preventDefault();back()}else if(e.key==="ArrowRight"){e.preventDefault();next()}}}>
+  return <>
     <link rel="preload" href="/care/brands.js" as="script" fetchPriority="low"/>
     <link rel="preload" href="/care/hepta.bin" as="fetch" crossOrigin="anonymous" fetchPriority="low"/>
     <link rel="preload" href="/care/lycron-stage.bin" as="fetch" crossOrigin="anonymous" fetchPriority="low"/>
-    <div className="pc-stage-wrap" onTransitionEnd={e=>{
-      if(e.target===e.currentTarget&&e.propertyName==="transform")state.checkHover=true;
-    }}>
-      <div className="pc-stage-heading"><h2><Title text={heading}/></h2></div>
-      <div className="pc-plate" data-ready={layer!=="poster"} data-layer={layer}
-        onPointerEnter={trackMouse} onPointerDown={down} onPointerMove={move} onPointerUp={release}
-        onLostPointerCapture={release} onPointerCancel={e=>{clearHover();release(e)}}
-        onPointerLeave={clearHover} onDragStart={e=>e.preventDefault()}>
-        <picture className="pc-backup">
-          <source media="(max-width:720px) and (orientation:portrait)" srcSet={"/care/stage-small"+selected+".webp"}/>
-          <img src={"/care/stage"+selected+".webp"} alt="Hepta-Mac, Lycron and Macron Oil on a circular display" draggable={false} fetchPriority="low"/>
-        </picture>
-        <canvas ref={quick} className="pc-quick" aria-hidden="true"/>
-        <canvas ref={art} className="pc-main" role="img" aria-label="Hepta-Mac, Lycron and Macron Oil" />
-      </div>
-      <div className="pc-product-nav">
-        <button onClick={back} className="pc-glass" aria-label="Previous product"><ChevronLeft size={25}/></button>
-        <Link prefetch={false} className="pc-product-link" href="/product-portfolio" aria-label="View product portfolio">{button} <ArrowRight aria-hidden size={19}/></Link>
-        <button onClick={next} className="pc-glass" aria-label="Next product"><ChevronRight size={25}/></button>
-      </div>
-      <span className="sr-only" aria-live={run?"off":"polite"}>{brands[selected].name} in front</span>
+    <div className="pc-plate" tabIndex={0} role="group"
+      aria-label="Rotate products" aria-keyshortcuts="ArrowLeft ArrowRight Space"
+      onKeyDown={e=>{
+        if(e.key!=="ArrowLeft"&&e.key!=="ArrowRight")return;
+        e.preventDefault();
+        choose(state.target+(e.key==="ArrowLeft"?-1:1));
+      }} data-ready={layer!=="poster"} data-layer={layer}
+      onPointerEnter={trackMouse} onPointerDown={down} onPointerMove={move} onPointerUp={release}
+      onLostPointerCapture={release} onPointerCancel={e=>{clearHover();release(e)}}
+      onPointerLeave={clearHover} onDragStart={e=>e.preventDefault()}>
+      <picture className="pc-backup">
+        <source media="(max-width:720px) and (orientation:portrait)" srcSet={"/care/stage-small"+selected+".webp"}/>
+        <img src={"/care/stage"+selected+".webp"} alt="Hepta-Mac, Lycron and Macron Oil on a circular display" draggable={false} fetchPriority="low"/>
+      </picture>
+      <canvas ref={quick} className="pc-quick" aria-hidden="true"/>
+      <canvas ref={art} className="pc-main" role="img" aria-label="Hepta-Mac, Lycron and Macron Oil" />
     </div>
-  </div>
+    <span className="sr-only" aria-live={run?"off":"polite"}>{brands[selected].name} in front</span>
+  </>
 }

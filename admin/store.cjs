@@ -16,6 +16,11 @@ if(!options.cloud)for(const folder of [dir,historyDir,uploads])fs.mkdirSync(fold
 function get(){
   const data=options.website?structuredClone(options.website):fs.existsSync(saved)?JSON.parse(fs.readFileSync(saved,'utf8')):structuredClone(defaults);
   const s=data.site;
+  // Retire the timed banner controls while preserving custom button labels.
+  if('navTitle' in s.hero && s.hero.view==='View products')s.hero.view=defaults.site.hero.view;
+  delete s.hero.seconds;
+  delete s.hero.navTitle;
+  delete s.hero.navBrands;
   s.visibility={...defaults.site.visibility,...s.visibility,showBrands:s.hero.showBrands,showAbout:s.home.showAbout,showCare:s.home.showCare,showWhatsApp:s.company.showWhatsApp};
   return data;
 }
@@ -195,6 +200,7 @@ function section(key,input,state){
     if(['blue','teal','footer'].includes(name))check(/^#[a-fA-F0-9]{6}$/.test(v),'Please select a valid colour.');
   }
   if(key==='hero'){
+    state.site.visibility.showBrands=result.showBrands;
     check(['/about','/product-portfolio','/doctor-presentation','/#portfolio','/#patients-and-doctors'].includes(result.link),'Choose a page for the button.');
     check(['models','photos'].includes(result.mode));
     const selected=[result.featuredA,result.featuredB,result.featuredC].filter(Boolean);

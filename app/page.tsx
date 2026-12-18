@@ -6,10 +6,20 @@ import { HOME_TITLE, HOME_DESCRIPTION } from "@/data/seo";
 import Link from "next/link";
 import {ArrowRight,ArrowUpRight} from "lucide-react";
 import Hero from "@/components/story/Hero";
+import FeaturedBrands from "@/components/story/FeaturedBrands";
 import SharedCare from "@/components/story/SharedCare";
 import Motion from "@/components/story/Motion";
 import {productCategories} from "@/data/productCategories";
 import "@/components/story/care.css";
+
+function PortfolioLink({label}: {label: string}) {
+  return (
+    <Link prefetch={false} className="pc-product-link" href="/product-portfolio">
+      <span>{label}</span>
+      <ArrowRight aria-hidden="true" size={21} />
+    </Link>
+  );
+}
 
 export async function generateMetadata(): Promise<Metadata> {
   const {hero}=(await content()).site;
@@ -25,15 +35,16 @@ export default async function HomePage(){
     return p&&(p.productImages?.length||p.visualAidImage)?[{slug:p.slug,brand:p.brandName,src:thumbnailUrl(p,!p.productImages?.length)}]:[];
   });
   const models=hero.mode==="models" && ["heptamac","lycron-cap","macron-oil-60-ml"].every(id=>products.some(p=>p.slug===id&&!p.hidden?.photo&&!p.hidden?.name));
+  const showBrands=hero.showBrands && (models || featured.length>0);
   return <div className="care">
     <Motion/>
-    {v.hero?<Hero config={hero} name={company.name} featured={featured} models={models}/>:<h1 className="sr-only">{company.name}</h1>}
+    {v.hero?<Hero config={hero} name={company.name} visibility={v} hasBrands={showBrands}/>:<h1 className="sr-only">{company.name}</h1>}
+    {showBrands && <FeaturedBrands heading={hero.brandTitle} featured={featured} models={models}>
+      <PortfolioLink label={hero.view} />
+    </FeaturedBrands>}
     {v.categories && <section className="pc-catalog pc-pad" aria-labelledby="portfolio-title" id="portfolio">
       <div className="mc-boundary">
-        <div className="pc-section-head" data-rise>
-          <h2 id="portfolio-title" className="pc-display">{categories.heading}</h2>
-          <Link className="pc-textlink" href="/product-portfolio">{categories.link} <ArrowRight size={19}/></Link>
-        </div>
+        <h2 id="portfolio-title" className="pc-display pc-section-head" data-rise>{categories.heading}</h2>
         <nav className="pc-grid" aria-label="Product categories">
           {productCategories.map((name,i)=>
             <div key={name} data-rise className="pc-category" style={{transitionDelay:(i%4)*62+"ms"}}>
@@ -43,6 +54,9 @@ export default async function HomePage(){
               </Link>
             </div>)}
         </nav>
+        <div className="pc-product-nav" data-rise>
+          <PortfolioLink label={categories.link} />
+        </div>
       </div>
     </section>}
     {home.showAbout && <section className="pc-brief mc-boundary pc-pad" aria-labelledby="our-work">

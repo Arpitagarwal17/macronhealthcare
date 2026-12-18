@@ -5,6 +5,7 @@ import { ArrowLeft, ArrowRight, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Product } from "@/data/products";
 import { getProductImageAlt } from "@/data/productMeta";
+import { useWebsite } from "./WebsiteSettings";
 
 type PresentationViewerProps = {
   products: Product[];
@@ -36,6 +37,7 @@ export default function PresentationViewer({
   initialIndex = 0,
   onClose,
 }: PresentationViewerProps) {
+  const { brand, company, visibility } = useWebsite();
   const [currentIndex, setCurrentIndex] = useState(initialIndex);
   const dialogRef = useRef<HTMLDivElement>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
@@ -220,17 +222,16 @@ export default function PresentationViewer({
     >
       <div className="flex h-full min-h-0 flex-col">
         <header className="flex min-h-16 items-center justify-between gap-3 border-b border-line bg-white px-4 pb-2 pt-[calc(0.5rem+env(safe-area-inset-top))] sm:px-6">
-          <picture className="contents">
-            <source media="(prefers-color-scheme: dark)" srcSet="/care/macron-blue.svg" />
+          {visibility.logo ? (
             <Image
-              src="/logo.png"
-              alt="Macron Health Care logo"
-              width={210}
-              height={85}
-              sizes="220px"
-              className="h-11 w-auto max-w-[170px] object-contain sm:h-14 sm:max-w-[220px]"
+              src={brand.logo}
+              alt={company.name}
+              width={1168}
+              height={444}
+              unoptimized
+              className="h-11 w-auto min-w-0 max-w-[170px] object-contain sm:h-14 sm:max-w-[220px]"
             />
-          </picture>
+          ) : <span />}
           <div className="flex items-center gap-2">
             <span className="rounded-full border border-blue/15 bg-porcelain px-3 py-1.5 text-sm font-bold text-blue">
               Product {currentIndex + 1} of {products.length}

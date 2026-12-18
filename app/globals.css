@@ -192,5 +192,6 @@ img {
   .mc-presentation { background: var(--background); }
   .mc-presentation header { background: var(--surface); }
   .mc-presentation header button { background: var(--surface-soft); }
+  .mc-presentation header img:not([src="/care/macron-blue.svg"]) { background: white; padding: 4px; border-radius: 6px; }
   .mc-slide-frame { background: #061321; }
 }

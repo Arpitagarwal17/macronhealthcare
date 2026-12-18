@@ -24,7 +24,7 @@ const pages=[
 ];
 const groups={
   documents:[['documents','PDF downloads'],['catalogue','Portfolio & Visual Aids']],
-  hero:[['hero','Hero & carousel'],['home','Home sections'],['categories','Categories']],
+  hero:[['hero','Hero & featured brands'],['home','Home sections'],['categories','Categories']],
   about:[['about','Story & leadership'],['principles','Mission & vision']],
   privacy:[['privacy','Privacy policy'],['terms','Terms & conditions'],['cookies','Cookie policy']]
 };
@@ -611,11 +611,11 @@ function settings(){
     ],{required:false,wide:true})).join('');
     const originals=['heptamac','lycron-cap','macron-oil-60-ml'].every(slug=>lookup(slug)?.status==='visible');
     html=block('Opening banner',hero()+f('cta','Button text')+choice('link','Button destination',[['/about','About us'],['/product-portfolio','All products'],['/doctor-presentation','Visual aids'],['/#portfolio','Product categories'],['/#patients-and-doctors','Patients and doctors']])+pic('image','Banner image','alt'))+
-      block('Featured brands',sw('showBrands','Show product carousel')+
-      `<div class="fields wide" id="carousel-options">${choice('mode','Display style',[['models','3D models'],['photos','Product photos']])}${timing('Banner duration in seconds')}
+      block('Featured brands',sw('showBrands','Show featured brands below the banner')+
+      `<div class="fields wide" id="carousel-options">${choice('mode','Display style',[['models','3D models'],['photos','Product photos']])}
       <p class="hint wide" id="models-info">${originals?'The 3D carousel uses the original Hepta-Mac, Lycron and Macron Oil models. Select Product photos to feature different products.':'One of the original 3D products is hidden. Available product photos will be used instead.'}</p>
       <div class="fields wide" id="photo-picks">${picks}</div>
-      ${f('brandTitle','Carousel heading')+f('view','Product button text')+f('navTitle','Banner tab')+f('navBrands','Product tab')}</div>`)+
+      ${f('brandTitle','Section heading')+f('view','Product portfolio button text')}</div>`)+
       block('Search appearance',full('title','Page title')+copy('description','Search description'));
   }else if(key==='home'){
     html=block('About us preview',sw('showAbout','Show on home page')+full('aboutTitle','Heading')+copy('aboutCopy','Introduction')+full('aboutLink','Button text')+pic('aboutImage','About image','aboutAlt'))+
