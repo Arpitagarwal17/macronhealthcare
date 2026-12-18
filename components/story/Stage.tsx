@@ -7,9 +7,13 @@ import {packs} from "./Collection";
 import {Title} from "./Headline";
 
 const brands=[packs[0],packs[2],packs[1]];
-const HOVER_DEGREES_PER_MS=360/7200;
+const DEGREES_PER_MS=360/7200;
+const TAP_MS=450;
 const cycle=(v:number)=>(v%3+3)%3;
 const wrap=(v:number)=>((v%360)+540)%360-180;
+// The same pack appears every three positions. Take the shortest route even
+// when someone picks a different pack in the middle of a slide.
+const nearestTurn=(turn:number,which:number)=>which+3*Math.round((turn-which)/3);
 type Art={draw:(v:number,spins:number[])=>number[][];dispose:()=>void;frameDegrees?:number};
 type Factory=(canvas:HTMLCanvasElement,compact?:boolean)=>Promise<Art>;
 declare global {interface Window {macronStage?:Factory;macronTurntable?:Factory}}
@@ -26,7 +30,7 @@ function loadFactory(webgl:boolean){
   }).catch(error=>{delete loaders[key];throw error});
 }
 type MousePoint=Pick<PointerEvent,"clientX"|"clientY">;
-type Props={heading:string;button:string;active:boolean;run:boolean;reduce:boolean;interact:()=>void;mouse:RefObject<MousePoint|null>};
+type Props={heading:string;button:string;showing:boolean;inViewport:boolean;run:boolean;reduce:boolean;interact:()=>void;mouse:RefObject<MousePoint|null>};
 function hit(point:MousePoint,canvas:HTMLCanvasElement,boxes:number[][],front:number){
   const b=canvas.getBoundingClientRect();
   if(!b.width||!b.height)return -1;
@@ -49,7 +53,8 @@ function hit(point:MousePoint,canvas:HTMLCanvasElement,boxes:number[][],front:nu
   return nearest;
 }
 type Drag={id:number;x:number;y:number;which:number;angle:number;turn:number;dragged:boolean;touch:boolean;started:number};
-export default function Stage({heading,button,active,run,reduce,interact,mouse}:Props){
+export default function Stage({heading,button,showing,inViewport,run,reduce,interact,mouse}:Props){
+  const active=showing&&inViewport;
   const [selected,select]=useState(1);
   const [layer,setLayer]=useState<"poster"|"main"|"quick">("poster");
   const art=useRef<HTMLCanvasElement>(null);
@@ -57,7 +62,7 @@ export default function Stage({heading,button,active,run,reduce,interact,mouse}:
   const props=useRef({active,run,reduce,interact});
   props.current={active,run,reduce,interact};
   const model=useRef({
-    turn:1,target:1,from:1,start:0,duration:0,spins:[0,0,0],dest:[0,0,0],hover:-1,hold:0,
+    turn:1,target:1,from:1,start:0,duration:0,spins:[0,0,0],hover:-1,holdUntil:[0,0,0],pinned:false,
     until:0,moving:null as Drag|null,boxes:[] as number[][],dirty:true,
     mouse:null as MousePoint|null,checkHover:false
   });
@@ -69,9 +74,9 @@ export default function Stage({heading,button,active,run,reduce,interact,mouse}:
     state.from=state.turn;state.start=now;
     state.duration=420+535*Math.min(1.3,Math.abs(n-state.turn));
     state.target=n;select(cycle(n));
-    state.until=now+5500;
-    state.hold=0;
-    state.dest.fill(0);clearHover();
+    // A deliberate selection takes priority over automatic slide changes.
+    state.pinned=true;
+    state.holdUntil.fill(0);clearHover();
     if(reduce)state.turn=n;
     state.dirty=true;
   }
@@ -83,11 +88,15 @@ export default function Stage({heading,button,active,run,reduce,interact,mouse}:
       state.until=performance.now()+5350;state.dirty=true;wake.current?.();
     }
     else{
-      clearHover();state.boxes=[];state.hold=0;state.moving=null;
+      clearHover();state.moving=null;
       if(art.current?.parentElement)delete art.current.parentElement.dataset.held;
-      state.dest.fill(0);state.spins.fill(0);state.turn=state.target=1;select(1);
+      // Scrolling away or switching tabs should only suspend the animation.
+      if(!showing){
+        state.boxes=[];state.pinned=false;state.holdUntil.fill(0);
+        state.spins.fill(0);state.turn=state.target=1;select(1);
+      }
     }
-  },[active,state,mouse]);
+  },[active,showing,state,mouse]);
   useEffect(()=>{
     if(run)state.until=performance.now()+5350;
   },[run,state]);
@@ -145,7 +154,8 @@ export default function Stage({heading,button,active,run,reduce,interact,mouse}:
         if(!stopped)install(await create(canvas),true);
       }catch{void prepareQuick()}
     };
-    let then=0,previousSpin=-1;
+    let then=0;
+    const rotating=[false,false,false];
     function draw(now:number){
       if(stopped)return;
       raf=0;
@@ -159,11 +169,11 @@ export default function Stage({heading,button,active,run,reduce,interact,mouse}:
         const h=hit(state.mouse,canvas,state.boxes,state.target);
         if(h!==state.hover){
           state.hover=h;
-          if(h>=0){props.current.interact();state.dest[h]=state.spins[h]}
+          if(h>=0)props.current.interact();
         }
       }
       if(!run||state.moving||state.hover!==-1)state.until=Math.max(state.until,now+2600);
-      if(scene&&painted&&run&&now>=state.until&&!state.moving&&state.hover===-1){
+      if(!state.pinned&&painted&&run&&now>=state.until&&!state.moving&&state.hover===-1){
         state.from=state.turn;state.start=now;state.duration=1370;
         state.target++;
         select(cycle(state.target));state.until=now+5500;
@@ -176,24 +186,29 @@ export default function Stage({heading,button,active,run,reduce,interact,mouse}:
         state.turn=t===1?state.target:state.from+(state.target-state.from)*phase;
         change=true;
       }
-      // Resting a finger on a pack is the touch equivalent of hovering.
-      // A horizontal drag takes over from the angle currently on screen.
+      // Hand rotation to the nearest pack halfway through a slide. Hovering
+      // or holding a side pack previews it independently of the center.
+      const center=cycle(Math.round(state.turn));
       const grip=state.moving;
-      const requested=grip ? (grip.touch&&!grip.dragged ? grip.which : -1) : state.hover;
-      const spin=run&&!reduce ? requested : -1;
+      const preview=grip ? (grip.touch&&!grip.dragged ? grip.which : -1) : state.hover;
       for(let i=0;i<3;i++){
-        if(i===spin){
+        const manual=grip?.which===i&&(grip.dragged||!grip.touch);
+        const spin=run&&!reduce&&!manual&&(i===center||i===preview);
+        if(spin){
           // A frame-based renderer needs a whole step to show motion immediately.
-          const step=Math.max(dt*HOVER_DEGREES_PER_MS,previousSpin===i ? 0 : scene.frameDegrees??0);
-          state.spins[i]+=step;
-          state.dest[i]+=step;
+          state.spins[i]+=Math.max(dt*DEGREES_PER_MS,rotating[i] ? 0 : scene.frameDegrees??0);
           change=true;
-        }else if(grip?.which===i)continue;
-        else if(state.hold<now&&i!==state.hover)state.dest[i]=0;
-        const diff=wrap(state.dest[i]-state.spins[i]);
-        if(Math.abs(diff)>.025){state.spins[i]+=diff*(reduce?1:1-Math.exp(-dt*.011));change=true}
+        }else if(i!==center&&i!==cycle(state.target)&&grip?.which!==i&&state.holdUntil[i]<now){
+          // Bring the outgoing label back into view without snapping it around.
+          const diff=wrap(-state.spins[i]);
+          if(Math.abs(diff)>.025){
+            const step=Math.min(Math.abs(diff)*(1-Math.exp(-dt*.009)),dt*.24);
+            state.spins[i]+=reduce ? diff : Math.sign(diff)*step;
+            change=true;
+          }
+        }
+        rotating[i]=spin;
       }
-      previousSpin=spin;
       if(!change)return;
       try{
         state.boxes=scene.draw(state.turn,state.spins);state.dirty=false;
@@ -234,7 +249,6 @@ export default function Stage({heading,button,active,run,reduce,interact,mouse}:
     interact();
     const which=hit(e,art.current!,state.boxes,state.target);
     const touch=e.pointerType==="touch"||e.pointerType==="pen";
-    if(which!==-1)state.dest[which]=state.spins[which];
     state.moving={id:e.pointerId,x:e.clientX,y:e.clientY,which,dragged:false,angle:state.spins[which]||0,turn:state.turn,touch,started:performance.now()};
     clearHover();e.currentTarget.setPointerCapture(e.pointerId);
     e.currentTarget.dataset.held="true";
@@ -249,7 +263,7 @@ export default function Stage({heading,button,active,run,reduce,interact,mouse}:
     d.dragged=true;
     const width=e.currentTarget.clientWidth;
     if(d.which!==-1){
-      state.spins[d.which]=state.dest[d.which]=d.angle+dx*360/Math.max(210,width*.41);
+      state.spins[d.which]=d.angle+dx*360/Math.max(210,width*.41);
     }else{
       const amount=-dx/(width*.39);
       state.turn=d.turn+Math.max(-1,Math.min(1,amount));
@@ -262,34 +276,20 @@ export default function Stage({heading,button,active,run,reduce,interact,mouse}:
     state.moving=null;state.hover=-1;delete e.currentTarget.dataset.held;
     state.until=performance.now()+5800;
     const dx=e.clientX-d.x;
-    const mouseUp=e.type==="pointerup"&&e.pointerType==="mouse";
-    if(d.which!==-1){
-      if(state.turn!==state.target){
-        state.from=state.turn;state.start=performance.now();state.duration=690;
-      }
-      const tap=!d.dragged&&e.type==="pointerup"&&(!d.touch||performance.now()-d.started<220);
-      if(tap){
-        const shift=cycle(d.which-cycle(state.target)+1)-1;
-        if(shift){
-          choose(state.target+shift);
-          if(mouseUp){trackMouse(e);return}
-        }
-        state.dest[d.which]=state.spins[d.which]+90;
-      }
-      // Pointer capture can end with the cursor still on the same product.
-      // Resume at the released angle without waiting for another mouse event.
-      state.hold=performance.now()+2100;
-      if(mouseUp){
-        trackMouse(e);
-        if(hit(e,art.current!,state.boxes,state.target)===d.which){
-          state.hold=0;
-          state.hover=d.which;
-        }
-      }
-    }else{
-      const shift=d.dragged&&e.type==="pointerup"&&Math.abs(dx)>22?-Math.sign(dx):0;
-      choose(Math.round(d.turn)+shift);
+    const released=e.type==="pointerup";
+    if(d.which!==-1&&released&&!d.dragged&&(!d.touch||performance.now()-d.started<TAP_MS)){
+      choose(nearestTurn(d.turn,d.which));
+      return;
     }
+    if(d.which===-1&&released&&d.dragged&&Math.abs(dx)>22){
+      choose(Math.round(d.turn)-Math.sign(dx));
+      return;
+    }
+    if(state.turn!==state.target){
+      state.from=state.turn;state.start=performance.now();state.duration=690;
+    }
+    if(d.which!==-1)state.holdUntil[d.which]=performance.now()+2100;
+    if(released)trackMouse(e);
   }
   const back=()=>choose(state.target-1),next=()=>choose(state.target+1);
   return <div className="pc-stage" role="region" aria-roledescription="carousel" aria-label="Featured brands"

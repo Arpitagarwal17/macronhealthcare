@@ -95,7 +95,7 @@ export default function Hero({config:c,name,featured,models}:{config:Site["hero"
         </div>
       </div>
       {enabled && <div className="pc-brands pc-scene" aria-hidden={!brands} inert={!brands}>
-        {models ? <Stage heading={c.brandTitle} button={c.view} active={brands&&inViewport} run={running} reduce={reduce} interact={interact} mouse={mouse}/> : <PhotoStage heading={c.brandTitle} items={featured} playing={running&&brands} interact={interact}/>}
+        {models ? <Stage heading={c.brandTitle} button={c.view} showing={brands} inViewport={inViewport} run={running} reduce={reduce} interact={interact} mouse={mouse}/> : <PhotoStage heading={c.brandTitle} items={featured} playing={running&&brands} interact={interact}/>}
       </div>}
       <div className="mc-boundary pc-bottom">
         {enabled?<div className="pc-tabs" role="group" aria-label="Choose a slide">
