@@ -7,7 +7,9 @@ import {packs} from "./Collection";
 import {Title} from "./Headline";
 
 const brands=[packs[0],packs[2],packs[1]];
-const DEGREES_PER_MS=360/7200;
+const FULL_TURN=360;
+const DEGREES_PER_MS=FULL_TURN/7200;
+const AUTO_SLIDE_MS=1370;
 const TAP_MS=450;
 const cycle=(v:number)=>(v%3+3)%3;
 const wrap=(v:number)=>((v%360)+540)%360-180;
@@ -30,7 +32,7 @@ function loadFactory(webgl:boolean){
   }).catch(error=>{delete loaders[key];throw error});
 }
 type MousePoint=Pick<PointerEvent,"clientX"|"clientY">;
-type Props={heading:string;button:string;showing:boolean;inViewport:boolean;run:boolean;reduce:boolean;interact:()=>void;mouse:RefObject<MousePoint|null>};
+type Props={heading:string;button:string;showing:boolean;inViewport:boolean;run:boolean;reduce:boolean;mouse:RefObject<MousePoint|null>};
 function hit(point:MousePoint,canvas:HTMLCanvasElement,boxes:number[][],front:number){
   const b=canvas.getBoundingClientRect();
   if(!b.width||!b.height)return -1;
@@ -53,31 +55,27 @@ function hit(point:MousePoint,canvas:HTMLCanvasElement,boxes:number[][],front:nu
   return nearest;
 }
 type Drag={id:number;x:number;y:number;which:number;angle:number;turn:number;dragged:boolean;touch:boolean;started:number};
-export default function Stage({heading,button,showing,inViewport,run,reduce,interact,mouse}:Props){
+export default function Stage({heading,button,showing,inViewport,run,reduce,mouse}:Props){
   const active=showing&&inViewport;
   const [selected,select]=useState(1);
   const [layer,setLayer]=useState<"poster"|"main"|"quick">("poster");
   const art=useRef<HTMLCanvasElement>(null);
   const quick=useRef<HTMLCanvasElement>(null);
-  const props=useRef({active,run,reduce,interact});
-  props.current={active,run,reduce,interact};
+  const props=useRef({active,run,reduce});
+  props.current={active,run,reduce};
   const model=useRef({
-    turn:1,target:1,from:1,start:0,duration:0,spins:[0,0,0],hover:-1,holdUntil:[0,0,0],pinned:false,
-    until:0,moving:null as Drag|null,boxes:[] as number[][],dirty:true,
+    turn:1,target:1,from:1,start:0,duration:0,spins:[0,0,0],hover:-1,holdUntil:[0,0,0],
+    centerDegrees:0,moving:null as Drag|null,boxes:[] as number[][],dirty:true,
     mouse:null as MousePoint|null,checkHover:false
   });
   const state=model.current;
   const wake=useRef<(()=>void)|null>(null);
-  function choose(n:number){
-    interact();
-    const now=performance.now();
-    state.from=state.turn;state.start=now;
-    state.duration=420+535*Math.min(1.3,Math.abs(n-state.turn));
+  function choose(n:number,duration=420+535*Math.min(1.3,Math.abs(n-state.turn))){
+    state.from=state.turn;state.start=performance.now();state.duration=duration;
+    if(n!==state.target)state.centerDegrees=0;
     state.target=n;select(cycle(n));
-    // A deliberate selection takes priority over automatic slide changes.
-    state.pinned=true;
     state.holdUntil.fill(0);clearHover();
-    if(reduce)state.turn=n;
+    if(props.current.reduce)state.turn=n;
     state.dirty=true;
   }
   useEffect(()=>{
@@ -85,27 +83,24 @@ export default function Stage({heading,button,showing,inViewport,run,reduce,inte
       // Some browsers only emit pointerenter when the fade ends. Test a mouse
       // already resting over the intro on the very first product frame.
       if(mouse.current&&!state.moving){state.mouse=mouse.current;state.checkHover=true}
-      state.until=performance.now()+5350;state.dirty=true;wake.current?.();
+      state.dirty=true;wake.current?.();
     }
     else{
       clearHover();state.moving=null;
       if(art.current?.parentElement)delete art.current.parentElement.dataset.held;
       // Scrolling away or switching tabs should only suspend the animation.
       if(!showing){
-        state.boxes=[];state.pinned=false;state.holdUntil.fill(0);
+        state.boxes=[];state.centerDegrees=0;state.holdUntil.fill(0);
         state.spins.fill(0);state.turn=state.target=1;select(1);
       }
     }
   },[active,showing,state,mouse]);
-  useEffect(()=>{
-    if(run)state.until=performance.now()+5350;
-  },[run,state]);
 
   useEffect(()=>{
     let stopped=false,scene:Art|undefined,raf=0,backupTimer=0;
     const canvas=art.current!;
     const backup=quick.current!;
-    let loading=false,loadingQuick=false,mainReady=false,painted=false,shown=false;
+    let loading=false,loadingQuick=false,mainReady=false,shown=false;
     function present(){
       if(shown||!state.boxes.length)return;
       // Keep the sharp still image until the first interaction if WebGL is late.
@@ -122,9 +117,8 @@ export default function Stage({heading,button,showing,inViewport,run,reduce,inte
       catch(error){next.dispose();throw error}
       if(main)window.clearTimeout(backupTimer);
       scene?.dispose();
-      scene=next;mainReady=main;painted=boxes.length>0;shown=false;
+      scene=next;mainReady=main;shown=false;
       state.boxes=boxes;state.dirty=true;state.checkHover=!!state.mouse;
-      state.until=performance.now()+5350;
       present();
       wake.current?.();
     }
@@ -166,40 +160,42 @@ export default function Stage({heading,button,showing,inViewport,run,reduce,inte
       // Resolve the first hover even if the mouse stopped before the models loaded.
       if(state.checkHover&&state.mouse&&!state.moving){
         state.checkHover=false;
-        const h=hit(state.mouse,canvas,state.boxes,state.target);
-        if(h!==state.hover){
-          state.hover=h;
-          if(h>=0)props.current.interact();
-        }
+        state.hover=hit(state.mouse,canvas,state.boxes,state.target);
       }
-      if(!run||state.moving||state.hover!==-1)state.until=Math.max(state.until,now+2600);
-      if(!state.pinned&&painted&&run&&now>=state.until&&!state.moving&&state.hover===-1){
-        state.from=state.turn;state.start=now;state.duration=1370;
-        state.target++;
-        select(cycle(state.target));state.until=now+5500;
+      // Present the last frame of the full turn before starting the next slide.
+      // A stationary pointer can preview a side pack without blocking the loop.
+      const autoplay=run&&!reduce;
+      if(autoplay&&!state.moving&&state.centerDegrees>=FULL_TURN){
+        choose(state.target+1,AUTO_SLIDE_MS);
       }
-      const projectionChanged=state.dirty||state.turn!==state.target;
+      const sliding=state.turn!==state.target;
+      const projectionChanged=state.dirty||sliding;
       let change=state.dirty;
-      if(!state.moving&&state.turn!==state.target){
+      if(!state.moving&&sliding){
         const t=reduce?1:Math.max(0,Math.min(1,(now-state.start)/Math.max(1,state.duration)));
         const phase=.5-.5*Math.cos(Math.PI*t);
         state.turn=t===1?state.target:state.from+(state.target-state.from)*phase;
         change=true;
       }
-      // Hand rotation to the nearest pack halfway through a slide. Hovering
-      // or holding a side pack previews it independently of the center.
-      const center=cycle(Math.round(state.turn));
+      // Count only automatic motion after arrival. The model's absolute angle
+      // can already include a side preview, a drag, or earlier revolutions.
+      const center=cycle(state.target);
       const grip=state.moving;
       const preview=grip ? (grip.touch&&!grip.dragged ? grip.which : -1) : state.hover;
       for(let i=0;i<3;i++){
         const manual=grip?.which===i&&(grip.dragged||!grip.touch);
-        const spin=run&&!reduce&&!manual&&(i===center||i===preview);
+        const spin=autoplay&&!manual&&(i===center ? !sliding&&state.centerDegrees<FULL_TURN : i===preview);
         if(spin){
           // A frame-based renderer needs a whole step to show motion immediately.
-          state.spins[i]+=Math.max(dt*DEGREES_PER_MS,rotating[i] ? 0 : scene.frameDegrees??0);
+          let step=Math.max(dt*DEGREES_PER_MS,rotating[i] ? 0 : scene.frameDegrees??0);
+          if(i===center){
+            step=Math.min(step,FULL_TURN-state.centerDegrees);
+            state.centerDegrees+=step;
+          }
+          state.spins[i]+=step;
           change=true;
-        }else if(i!==center&&i!==cycle(state.target)&&grip?.which!==i&&state.holdUntil[i]<now){
-          // Bring the outgoing label back into view without snapping it around.
+        }else if(i!==center&&i!==cycle(state.turn)&&grip?.which!==i&&state.holdUntil[i]<now){
+          // Restore the label only once the pack has left the exact center.
           const diff=wrap(-state.spins[i]);
           if(Math.abs(diff)>.025){
             const step=Math.min(Math.abs(diff)*(1-Math.exp(-dt*.009)),dt*.24);
@@ -213,7 +209,6 @@ export default function Stage({heading,button,showing,inViewport,run,reduce,inte
       try{
         state.boxes=scene.draw(state.turn,state.spins);state.dirty=false;
         if(projectionChanged&&state.mouse)state.checkHover=true;
-        if(!painted){painted=true;state.until=performance.now()+5350}
         present();
       }catch{lost()}
     }
@@ -246,7 +241,6 @@ export default function Stage({heading,button,showing,inViewport,run,reduce,inte
   }
   function down(e:ReactPointerEvent<HTMLDivElement>){
     if(!e.isPrimary||e.button!==0)return;
-    interact();
     const which=hit(e,art.current!,state.boxes,state.target);
     const touch=e.pointerType==="touch"||e.pointerType==="pen";
     state.moving={id:e.pointerId,x:e.clientX,y:e.clientY,which,dragged:false,angle:state.spins[which]||0,turn:state.turn,touch,started:performance.now()};
@@ -274,7 +268,7 @@ export default function Stage({heading,button,showing,inViewport,run,reduce,inte
     const d=state.moving;
     if(!d||d.id!==e.pointerId)return;
     state.moving=null;state.hover=-1;delete e.currentTarget.dataset.held;
-    state.until=performance.now()+5800;
+    if(d.dragged&&d.which===cycle(state.target))state.centerDegrees=0;
     const dx=e.clientX-d.x;
     const released=e.type==="pointerup";
     if(d.which!==-1&&released&&!d.dragged&&(!d.touch||performance.now()-d.started<TAP_MS)){
