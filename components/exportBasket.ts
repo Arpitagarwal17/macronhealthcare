@@ -25,23 +25,15 @@ type ImageBounds = {
 export type ExportProgressCallback = (message: string) => void;
 export type PdfDeliveryMode = "share" | "download";
 
-function createExportFileName(
-  extension: "pdf" | "pptx",
-  basketName: string,
-) {
-  const now = new Date();
-  const date = [
-    now.getFullYear(),
-    String(now.getMonth() + 1).padStart(2, "0"),
-    String(now.getDate()).padStart(2, "0"),
-  ].join("-");
-  const safeBasketName =
-    basketName
-      .trim()
-      .replace(/[^a-z0-9]+/gi, "-")
-      .replace(/^-+|-+$/g, "") || "Presentation-Basket";
-
-  return `Macron-Health-Care-${safeBasketName}-${date}.${extension}`;
+// The dialog supplies the base name. Add the correct file extension only once.
+export function exportName(input: string) {
+  const name = input.trim()
+    .replace(/(?:\.(?:pdf|pptx?))+$/i, "")
+    .replace(/[\\/:*?"<>|\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]+/g, "-")
+    .replace(/^[. ]+|[. ]+$/g, "")
+    .trim();
+  if (!name || /^[-. ]+$/.test(name) || /^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(name)) return "";
+  return name;
 }
 
 function resolveAssetUrl(src: string) {
@@ -154,7 +146,7 @@ async function loadExportImages(
 export async function exportBasketAsPdf(
   products: Product[],
   onProgress?: ExportProgressCallback,
-  basketName = "Presentation Basket",
+  fileName = "Macron Visual Aids",
   deliveryMode: PdfDeliveryMode = "download",
 ) {
   const [{ jsPDF }, images] = await Promise.all([
@@ -168,6 +160,7 @@ export async function exportBasketAsPdf(
     compress: true,
   });
 
+  pdf.setProperties({ title: fileName, author: company.displayName });
   images.forEach((image, index) => {
     if (index > 0) {
       pdf.addPage([PDF_WIDTH, PDF_HEIGHT], "landscape");
@@ -187,16 +180,16 @@ export async function exportBasketAsPdf(
     );
   });
 
-  await deliverBlob(pdf.output("blob"), createExportFileName("pdf", basketName), {
+  return deliverBlob(pdf.output("blob"), `${fileName}.pdf`, {
     preferWebShare: deliveryMode === "share",
-    shareTitle: "Macron Health Care visual aid",
+    shareTitle: fileName,
   });
 }
 
 export async function exportBasketAsPpt(
   products: Product[],
   onProgress?: ExportProgressCallback,
-  basketName = "Presentation Basket",
+  fileName = "Macron Visual Aids",
 ) {
   const [{ default: PptxGenJS }, images] = await Promise.all([
     import("pptxgenjs"),
@@ -207,7 +200,7 @@ export async function exportBasketAsPpt(
   pptx.layout = "LAYOUT_WIDE";
   pptx.author = company.displayName;
   pptx.subject = "Macron Health Care visual aid presentation";
-  pptx.title = "Macron Health Care Visual Aid";
+  pptx.title = fileName;
   pptx.company = company.displayName;
 
   images.forEach((image, index) => {
@@ -230,12 +223,12 @@ export async function exportBasketAsPpt(
     compression: true,
   });
 
-  await deliverBlob(
+  return deliverBlob(
     pptBlob as Blob,
-    createExportFileName("pptx", basketName),
+    `${fileName}.pptx`,
     {
-      preferWebShare: true,
-      shareTitle: "Macron Health Care visual aid",
+      preferWebShare: false,
+      shareTitle: fileName,
     },
   );
 }

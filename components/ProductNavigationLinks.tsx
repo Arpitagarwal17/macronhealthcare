@@ -1,5 +1,6 @@
 "use client";
 
+import { thumbnailUrl } from "@/data/productUrls";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { ArrowLeft, ArrowRight } from "lucide-react";
@@ -59,24 +60,31 @@ export function ProductDetailBackLink(props: BackLinkProps) {
   );
 }
 
-function CounterpartLink({ href, routeBase }: { href: string; routeBase: ProductRouteBase }) {
+type CounterpartProps = NavigationProps & { preview?: { src: string; width: number; alt: string; thumb: string } };
+
+function CounterpartLink({ href, routeBase, slug, preview }: CounterpartProps & { href: string }) {
   return (
     <Link href={href} className="secondary-button w-full">
-      {routeBase === "/product-portfolio" ? "View Visual Aid" : "View Product"}
+      {preview && (
+        <img alt={preview.alt} aria-hidden="true" loading="lazy" src={preview.src} width={42} height={24}
+          srcSet={`${preview.thumb} 800w, ${preview.src} ${preview.width}w`} sizes="42px" />
+      )}
+      {routeBase === "/product-portfolio" ? "View visual aid" : "View product"}
       <ArrowRight className="h-4 w-4" aria-hidden="true" />
     </Link>
   );
 }
 
-function ResolvedCounterpartLink({ routeBase, slug }: NavigationProps) {
+function ResolvedCounterpartLink(props: CounterpartProps) {
+  const { routeBase, slug } = props;
   const searchParams = useSearchParams();
   const href = productCounterpartHref(routeBase, slug, searchParams.get("returnTo"));
-  return <CounterpartLink href={href} routeBase={routeBase} />;
+  return <CounterpartLink href={href} {...props} />;
 }
 
-export function ProductCounterpartLink(props: NavigationProps) {
+export function ProductCounterpartLink(props: CounterpartProps) {
   return (
-    <Suspense fallback={<CounterpartLink href={productCounterpartHref(props.routeBase, props.slug, null)} routeBase={props.routeBase} />}>
+    <Suspense fallback={<CounterpartLink href={productCounterpartHref(props.routeBase, props.slug, null)} {...props} />}>
       <ResolvedCounterpartLink {...props} />
     </Suspense>
   );

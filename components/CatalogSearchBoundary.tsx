@@ -2,50 +2,29 @@
 
 import { useSearchParams } from "next/navigation";
 import { Suspense } from "react";
-import ProductGrid from "@/components/ProductGrid";
-import ProductPortfolioClient from "@/components/ProductPortfolioClient";
 import type { Product } from "@/data/products";
+import CatalogHeader from "./CatalogHeader";
+import ProductGrid from "./ProductGrid";
+import styles from "./Catalog.module.css";
 
-type CatalogProps = {
-  products: Product[];
-};
+export type CatalogMode = "portfolio" | "presentation";
+type CatalogProps = { products: Product[]; current: CatalogMode };
 
-function ResolvedProductPortfolio({ products }: CatalogProps) {
-  const searchParams = useSearchParams();
-
-  return (
-    <ProductPortfolioClient
-      products={products}
-      serializedSearchParams={searchParams.toString()}
-    />
-  );
+function FilteredCatalog(props: CatalogProps) {
+  const params = useSearchParams();
+  return <ProductGrid {...props} serializedSearchParams={params.toString()} />;
 }
 
-function ResolvedVisualAidPortfolio({ products }: CatalogProps) {
-  const searchParams = useSearchParams();
-
+export default function Catalog(props: CatalogProps) {
   return (
-    <ProductGrid
-      products={products}
-      serializedSearchParams={searchParams.toString()}
-    />
-  );
-}
-
-// Static HTML includes the complete catalogue. URL filters take over after
-// hydration, without making these listing pages depend on request-time rendering.
-export function ProductPortfolioCatalog({ products }: CatalogProps) {
-  return (
-    <Suspense fallback={<ProductPortfolioClient products={products} />}>
-      <ResolvedProductPortfolio products={products} />
-    </Suspense>
-  );
-}
-
-export function VisualAidPortfolioCatalog({ products }: CatalogProps) {
-  return (
-    <Suspense fallback={<ProductGrid products={products} />}>
-      <ResolvedVisualAidPortfolio products={products} />
-    </Suspense>
+    <div className={styles.catalog}>
+      <div aria-hidden className={styles.progress} />
+      <CatalogHeader current={props.current} products={props.products} />
+      <div className={`mc-boundary ${styles.body}`}>
+        <Suspense fallback={<ProductGrid {...props} />}>
+          <FilteredCatalog {...props} />
+        </Suspense>
+      </div>
+    </div>
   );
 }

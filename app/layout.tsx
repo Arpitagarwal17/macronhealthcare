@@ -1,59 +1,57 @@
+import LiveUpdates from "@/components/LiveUpdates";
+import { companyInfo,content } from "@/lib/content";
+import { WebsiteSettings } from "@/components/WebsiteSettings";
+export const dynamic = "force-dynamic";
 import type { Metadata, Viewport } from "next";
-import { Baloo_Bhai_2 } from "next/font/google";
 import "./globals.css";
 import Header from "@/components/Header";
-import Footer from "@/components/Footer";
 import FloatingWhatsApp from "@/components/FloatingWhatsApp";
-import ServiceWorkerRegistration from "@/components/ServiceWorkerRegistration";
+import Footer from "@/components/Footer";
+import { CookiePrompt } from "@/components/StoragePreferences";
+import "@/components/story/brand.css";
+
 import NativeBackButton from "@/components/NativeBackButton";
-import { company } from "@/data/company";
+
 import {
   HOME_DESCRIPTION,
   HOME_TITLE,
   OG_DESCRIPTION,
   OG_TITLE,
-  SEO_KEYWORDS,
+  PUBLIC_SEO,
   SITE_URL,
   absoluteUrl,
 } from "@/data/seo";
 
-const balooBhai = Baloo_Bhai_2({
-  subsets: ["latin"],
-  variable: "--font-body",
-  display: "swap",
-});
-
-export const metadata: Metadata = {
+export async function generateMetadata(): Promise<Metadata> {
+  const company=await companyInfo(),{hero}=(await content()).site;
+  return {
   metadataBase: new URL(SITE_URL),
   applicationName: company.displayName,
+  referrer: "no-referrer",
   title: {
-    default: HOME_TITLE,
-    template: "%s | Macron Health Care",
+    default: hero.title,
+    template: "%s | "+company.displayName,
   },
-  description: HOME_DESCRIPTION,
+  description: hero.description,
   authors: [{ name: company.displayName, url: company.websiteUrl }],
   creator: company.displayName,
   publisher: company.displayName,
   category: "Pharmaceutical company",
-  keywords: SEO_KEYWORDS,
   openGraph: {
-    title: OG_TITLE,
-    description: OG_DESCRIPTION,
+    url: "/",
+    title: hero.title,
+    description: hero.description,
     siteName: company.displayName,
     type: "website",
     locale: "en_IN",
   },
-  twitter: {
-    card: "summary_large_image",
-    title: OG_TITLE,
-    description: OG_DESCRIPTION,
-  },
+  twitter: { card: "summary_large_image" },
   robots: {
-    index: true,
-    follow: true,
+    index: PUBLIC_SEO,
+    follow: PUBLIC_SEO,
     googleBot: {
-      index: true,
-      follow: true,
+      index: PUBLIC_SEO,
+      follow: PUBLIC_SEO,
       "max-image-preview": "large",
       "max-snippet": -1,
       "max-video-preview": -1,
@@ -68,7 +66,8 @@ export const metadata: Metadata = {
     apple: "/apple-touch-icon.png?v=2",
   },
   manifest: "/site.webmanifest",
-};
+  };
+}
 
 export const viewport: Viewport = {
   width: "device-width",
@@ -77,72 +76,59 @@ export const viewport: Viewport = {
   themeColor: "#063B78",
 };
 
-const registeredAddress = {
-  "@type": "PostalAddress",
-  streetAddress:
-    "S.P.O.: 2, Nanawati Society, 1st Floor, Ambrai Bari",
-  addressLocality: "Ahmedabad",
-  addressRegion: "Gujarat",
-  addressCountry: "IN",
-};
-
-const jaipurAddress = {
-  "@type": "PostalAddress",
-  streetAddress:
-    "78, Basement Floor, SBBJ Officer's Colony, New Sanganer Road, Near Mansarovar Metro Station",
-  addressLocality: "Jaipur",
-  addressRegion: "Rajasthan",
-  postalCode: "302020",
-  addressCountry: "IN",
-};
-
-const structuredData = {
+export default async function RootLayout({
+  children,
+}: Readonly<{
+  children: React.ReactNode;
+}>) {
+  const {site,version}=(await content());
+  const {brand,documents,visibility:v}=site;
+  const company=await companyInfo();
+  const structuredData = {
   "@context": "https://schema.org",
   "@type": "Organization",
   "@id": absoluteUrl("/#organization"),
   name: company.displayName,
-  alternateName: "Macron Healthcare",
+  alternateName: company.displayName==="Macron Health Care"?"Macron Healthcare":undefined,
   legalName: company.name,
-  url: company.websiteUrl,
-  logo: `${company.websiteUrl}/logo.png`,
-  image: `${company.websiteUrl}/logo.png`,
-  description: HOME_DESCRIPTION,
-  slogan: company.tagline,
-  foundingDate: company.servingSince,
-  email: company.email,
-  telephone: company.contactNumbers[0],
-  identifier: company.registrations[0].value,
-  taxID: company.registrations[0].value,
+  url: absoluteUrl("/"),
+  logo: absoluteUrl(brand.logo),
+  image: absoluteUrl(brand.logo),
+  description: site.hero.description,
+  slogan: v.tagline?company.tagline:undefined,
+  foundingDate: v.year?company.servingSince:undefined,
+  email: v.contactEmail?company.email:undefined,
+  telephone: v.contactPhone?company.contactNumbers[0]:undefined,
+  identifier: v.registration?company.registrations[0].value:undefined,
+  taxID: v.registration?company.registrations[0].value:undefined,
   areaServed: {
     "@type": "Country",
     name: "India",
   },
   contactPoint: {
     "@type": "ContactPoint",
-    telephone: company.contactNumbers[0],
-    email: company.email,
+    telephone: v.contactPhone?company.contactNumbers[0]:undefined,
+    email: v.contactEmail?company.email:undefined,
     contactType: "customer service",
     areaServed: {
       "@type": "Country",
       name: "India",
     },
   },
-  employee: {
+  employee: !v.leadership?undefined:{
     "@type": "Person",
     name: company.director,
-    jobTitle: "Company Director",
+    jobTitle: site.about.role,
   },
-  address: [registeredAddress, jaipurAddress],
+  address: !v.locations?undefined:company.addresses.map((a,i)=>({"@type":"PostalAddress",streetAddress:a.lines[0],addressLocality:i?site.company.city2:site.company.city1,addressCountry:"IN"})),
 };
 
-export default function RootLayout({
-  children,
-}: Readonly<{
-  children: React.ReactNode;
-}>) {
+
+  const palette={"--mc-blue":brand.blue,"--mc-teal":brand.teal,"--mc-footer":brand.footer} as React.CSSProperties;
   return (
-    <html lang="en" data-scroll-behavior="smooth">
+    <html style={palette} lang="en-IN" data-scroll-behavior="smooth">
       <head>
+        <link rel="preload" href="/stories/figtree.woff2" as="font" crossOrigin="anonymous" type="font/woff2" />
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{
@@ -155,7 +141,7 @@ export default function RootLayout({
                   "@id": absoluteUrl("/#website"),
                   url: absoluteUrl("/"),
                   name: company.displayName,
-                  alternateName: "Macron Healthcare",
+                  alternateName: company.displayName==="Macron Health Care"?"Macron Healthcare":undefined,
                   inLanguage: "en-IN",
                   publisher: { "@id": absoluteUrl("/#organization") },
                 },
@@ -164,16 +150,19 @@ export default function RootLayout({
           }}
         />
       </head>
-      <body className={balooBhai.variable}>
+      <body id="top">
+        <WebsiteSettings value={{brand,documents,company:site.company,catalogue:site.catalogue,visibility:site.visibility}}>
         <a href="#main-content" className="skip-link">Skip to content</a>
         <div className="flex min-h-screen flex-col">
           <Header />
           <main id="main-content" tabIndex={-1} className="flex-1">{children}</main>
           <Footer />
           <FloatingWhatsApp />
-          <ServiceWorkerRegistration />
+          <CookiePrompt />
           <NativeBackButton />
+        {(process.env.VERCEL_ENV==="production"||process.env.MACRON_CLOUD==="1")&&<LiveUpdates version={version}/>}
         </div>
+        </WebsiteSettings>
       </body>
     </html>
   );

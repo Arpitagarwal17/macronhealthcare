@@ -17,10 +17,12 @@ export default function ZoomableVisualAid({
   src,
   alt,
   imageKind = "visual aid",
+  responsive,
 }: {
   src: string;
   alt: string;
   imageKind?: "visual aid" | "product photo";
+  responsive?: { thumbnail: string; width: number; height: number };
 }) {
   const [isOpen, setIsOpen] = useState(false);
   const dialogTitleId = useId();
@@ -112,13 +114,12 @@ export default function ZoomableVisualAid({
         className="group relative block aspect-[16/9] w-full overflow-hidden rounded-2xl border border-line bg-white shadow-premium focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-blue/60"
         aria-label={`Open ${imageKind} full screen`}
       >
-        <Image
-          src={src}
-          alt={alt}
-          fill
-          priority
-          sizes="(min-width: 1024px) 68vw, 100vw"
-          className="object-contain p-2 sm:p-3"
+        <img
+          src={src} alt={alt} fetchPriority="high" decoding="async"
+          width={responsive?.width} height={responsive?.height}
+          srcSet={responsive ? `${responsive.thumbnail} 800w, ${src} ${responsive.width}w` : undefined}
+          sizes={responsive ? "(min-width: 1380px) 806px, (min-width: 900px) 58vw, 92vw" : undefined}
+          className="absolute inset-0 h-full w-full object-contain p-2 sm:p-3"
         />
         <span className="absolute bottom-3 right-3 inline-flex h-11 w-11 items-center justify-center rounded-lg border border-line bg-white/95 text-blue shadow-soft transition group-hover:border-blue">
           <Maximize2 className="h-5 w-5" aria-hidden="true" />

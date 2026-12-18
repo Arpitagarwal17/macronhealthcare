@@ -3,47 +3,9 @@
 import { useCallback, useEffect, useState } from "react";
 import { normalizeProductSlugs } from "@/lib/productSlugs";
 
-const BASKET_KEY = "macron-presentation-basket";
-const BASKET_EVENT = "macron-presentation-basket-change";
+import { BASKET_KEY, BASKET_EVENT, PREFERENCE_KEY, readBasketSlugs, writeBasketSlugs } from "@/lib/basketStorage";
 
 type BasketUpdate = string[] | ((currentSlugs: string[]) => string[]);
-
-function normalizeSlugs(slugs: string[]) {
-  return normalizeProductSlugs(slugs);
-}
-
-function readBasketSlugs() {
-  if (typeof window === "undefined") {
-    return [];
-  }
-
-  try {
-    const storedBasket = window.localStorage.getItem(BASKET_KEY);
-
-    if (!storedBasket) {
-      return [];
-    }
-
-    const parsedBasket: unknown = JSON.parse(storedBasket);
-
-    if (!Array.isArray(parsedBasket)) {
-      return [];
-    }
-
-    return normalizeSlugs(parsedBasket as string[]);
-  } catch {
-    return [];
-  }
-}
-
-function writeBasketSlugs(slugs: string[]) {
-  if (typeof window === "undefined") {
-    return;
-  }
-
-  window.localStorage.setItem(BASKET_KEY, JSON.stringify(slugs));
-  window.dispatchEvent(new Event(BASKET_EVENT));
-}
 
 export function useBasket() {
   const [basketSlugs, setBasketSlugs] = useState<string[]>([]);
@@ -58,7 +20,7 @@ export function useBasket() {
     setIsReady(true);
 
     const onStorage = (event: StorageEvent) => {
-      if (!event.key || event.key === BASKET_KEY) {
+      if (!event.key || event.key === BASKET_KEY || event.key === PREFERENCE_KEY) {
         syncBasket();
       }
     };
@@ -80,7 +42,7 @@ export function useBasket() {
     const currentSlugs = readBasketSlugs();
     const nextSlugs =
       typeof update === "function" ? update(currentSlugs) : update;
-    const normalizedSlugs = normalizeSlugs(nextSlugs);
+    const normalizedSlugs = normalizeProductSlugs(nextSlugs);
 
     writeBasketSlugs(normalizedSlugs);
     setBasketSlugs(normalizedSlugs);

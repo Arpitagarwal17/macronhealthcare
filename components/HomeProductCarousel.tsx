@@ -1,5 +1,6 @@
 "use client";
 
+import { productSlug } from "@/data/productUrls";
 import { useEffect, useRef } from "react";
 import Image from "next/image";
 import Link from "next/link";
@@ -93,7 +94,7 @@ export default function HomeProductCarousel({ products }: { products: CarouselPr
         <div className={styles.track}>
           {products.map((product, index) => (
             <div className={styles.slide} key={product.slug} role="group" aria-roledescription="slide" aria-label={`${index + 1} of ${products.length}`}>
-              <Link href={`/product-portfolio/${product.slug}`} className={styles.card} prefetch={false} draggable={false}>
+              <Link href={`/product-portfolio/${productSlug(product.slug)}`} className={styles.card} prefetch={false} draggable={false}>
                 <div className={styles.image}>
                   {product.productImages?.[0] && <Image
                     src={product.productImages[0].src}

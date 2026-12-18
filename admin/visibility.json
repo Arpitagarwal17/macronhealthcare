@@ -1,0 +1,76 @@
+{
+  "Home page": {
+    "hero": "Hero banner",
+    "intro": "Hero introduction",
+    "cta": "Hero button",
+    "showBrands": "Featured brands",
+    "categories": "Portfolio section",
+    "showAbout": "About us preview",
+    "showCare": "Patients and doctors"
+  },
+  "Products and visual aids": {
+    "mrp": "MRP",
+    "packSize": "Pack size",
+    "gst": "GST",
+    "form": "Dosage form",
+    "composition": "Composition",
+    "photo": "Product photos",
+    "aid": "Visual aids",
+    "enquiry": "WhatsApp enquiries",
+    "download": "Image downloads",
+    "related": "Related products",
+    "marketer": "Marketed by",
+    "cover": "Portfolio banner image",
+    "slideIntro": "Visual aids introduction",
+    "slidesCover": "Visual aids banner images",
+    "cardPDF": "Product card PDF",
+    "mrpPDF": "MRP list PDF"
+  },
+  "About us": {
+    "aboutHero": "About us banner",
+    "story": "Our story",
+    "mission": "Our mission",
+    "vision": "Our vision",
+    "values": "Our values",
+    "leadership": "Leadership",
+    "portrait": "Director photo",
+    "offices": "Office addresses"
+  },
+  "Navigation": {
+    "logo": "Header logo",
+    "navHome": "Home",
+    "navAbout": "About us",
+    "navProducts": "Products",
+    "navVisual": "Visual aids",
+    "search": "Product search"
+  },
+  "Contact and company": {
+    "showWhatsApp": "Floating WhatsApp button",
+    "contactIntro": "Contact introduction",
+    "contactPhone": "Contact phone",
+    "contactEmail": "Contact email",
+    "contactChat": "Contact WhatsApp",
+    "locations": "Business addresses",
+    "maps": "Map links",
+    "registration": "GSTIN",
+    "tagline": "Tagline",
+    "year": "Established year"
+  },
+  "Footer": {
+    "footer": "Entire footer",
+    "footerLogo": "Footer logo",
+    "footerPhone": "Footer phone",
+    "footerEmail": "Footer email",
+    "footerAbout": "About us link",
+    "footerLeadership": "Leadership link",
+    "footerCompany": "Company information link",
+    "footerContact": "Contact us link",
+    "footerProducts": "Products link",
+    "footerVisual": "Visual aids link",
+    "footerPrivacy": "Privacy policy link",
+    "footerTerms": "Terms link",
+    "footerCookies": "Cookie policy link",
+    "backTop": "Back to top",
+    "copyright": "Copyright"
+  }
+}

@@ -76,32 +76,13 @@ const therapeuticAreaBySlug: Record<string, TherapeuticArea> = {
   zymopan: "Gastro & Liver",
 };
 
-const packSizeBySlug: Record<string, string> = {
-  apcon: "200 ml",
-  "emifurt-500": "Vial",
-  "ferronica-drop": "15 ml",
-  "ferronica-syrup": "200 ml",
-  heptamac: "200 ml",
-  "lycron-syrup": "200 ml",
-  "m-trox-1500-sb": "Vial",
-  "macron-cv-457": "30 ml WFI",
-  "macron-cv-625": "1 x 6",
-  "macron-oil-60-ml": "60 ml",
-  "macron-pro": "200 g",
-  "macroncal-drop": "30 ml",
-  "macroncef-50": "30 ml WFI",
-  mactuss: "100 ml",
-  "molly-forte-injection": "Dispo Pack",
-  ppday: "25 g sachet",
-  zymopan: "200 ml",
-};
 
 export function getTherapeuticArea(product: Product): TherapeuticArea {
-  return therapeuticAreaBySlug[product.slug] ?? "Vitamins & Supplements";
+  return product.area ?? therapeuticAreaBySlug[product.slug] ?? "Vitamins & Supplements";
 }
 
 export function getProductPackSize(product: Product): string | null {
-  return packSizeBySlug[product.slug] ?? null;
+  return product.retail?.packSize ?? null;
 }
 
 export function splitComposition(composition: string) {
@@ -111,15 +92,13 @@ export function splitComposition(composition: string) {
     .filter(Boolean);
 }
 
-export function getProductImageAlt(product: Product) {
-  const firstIngredient =
-    splitComposition(product.composition)[0] ?? product.composition;
-  const brandIncludesDosageForm = product.brandName
-    .toLowerCase()
-    .includes(product.dosageForm.toLowerCase());
-  const productLabel = brandIncludesDosageForm
+export function getProductDisplayName(product: Product) {
+  return product.brandName.toLowerCase().includes(product.dosageForm.toLowerCase())
     ? product.brandName
     : `${product.brandName} ${product.dosageForm}`;
+}
 
-  return `${productLabel} visual aid: ${firstIngredient} by Macron Health Care`;
+export function getProductImageAlt(product: Product, visualAid = true) {
+  const name = getProductDisplayName(product);
+  return visualAid ? `${name} visual aid` : `${name} product photo`;
 }

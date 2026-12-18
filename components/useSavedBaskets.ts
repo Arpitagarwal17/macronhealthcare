@@ -41,11 +41,15 @@ function readSavedBaskets(): SavedBaskets {
 }
 
 function writeSavedBaskets(savedBaskets: SavedBaskets) {
-  window.localStorage.setItem(
-    SAVED_BASKETS_KEY,
-    JSON.stringify(savedBaskets),
-  );
-  window.dispatchEvent(new Event(SAVED_BASKETS_EVENT));
+  try {
+    if (Object.keys(savedBaskets).length) {
+      window.localStorage.setItem(SAVED_BASKETS_KEY, JSON.stringify(savedBaskets));
+    } else {
+      window.localStorage.removeItem(SAVED_BASKETS_KEY);
+    }
+    window.dispatchEvent(new Event(SAVED_BASKETS_EVENT));
+    return true;
+  } catch { return false; }
 }
 
 export function useSavedBaskets() {
@@ -85,15 +89,17 @@ export function useSavedBaskets() {
       ...readSavedBaskets(),
       [normalizedName]: normalizedSlugs,
     };
-    writeSavedBaskets(next);
+    if (!writeSavedBaskets(next)) return false;
     setSavedBaskets(next);
+    return true;
   }, []);
 
   const deleteBasket = useCallback((name: string) => {
     const next = { ...readSavedBaskets() };
     delete next[name];
-    writeSavedBaskets(next);
+    if (!writeSavedBaskets(next)) return false;
     setSavedBaskets(next);
+    return true;
   }, []);
 
   return { savedBaskets, isReady, saveBasket, deleteBasket };

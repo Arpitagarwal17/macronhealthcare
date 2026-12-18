@@ -1,151 +1,123 @@
 "use client";
 
-import { Search } from "lucide-react";
-import type { ReactNode } from "react";
-import MobileFilterMenu from "@/components/MobileFilterMenu";
-import type {
-  CatalogFilterKey,
-  TherapeuticFilter,
-} from "@/components/useCatalogFilters";
-import {
-  getProductCategoryLabel,
-  productCategoryFilters,
-  type ProductCategoryFilter,
-} from "@/data/productCategories";
+import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { Check, ChevronDown, Search, X } from "lucide-react";
+import { productCategoryFilters } from "@/data/productCategories";
 import { therapeuticAreas } from "@/data/productMeta";
+import type { useCatalogFilters } from "./useCatalogFilters";
+import FloatingWhatsApp from "./FloatingWhatsApp";
+import styles from "./Catalog.module.css";
 
-type CatalogFiltersProps = {
+type FilterMenuProps = {
+  id: string;
+  label: string;
+  value: string;
+  options: readonly string[];
+  onSelect: (value: string) => void;
+};
+
+function FilterMenu({ id, label, value, options, onSelect }: FilterMenuProps) {
+  const [open, setOpen] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+  const toggle = useRef<HTMLButtonElement>(null);
+  const menu = useRef<HTMLDivElement>(null);
+  const active = value !== "All";
+
+  useEffect(() => {
+    if (!open) return;
+    const outside = (event: PointerEvent) => {
+      if (!root.current?.contains(event.target as Node)) setOpen(false);
+    };
+    document.addEventListener("pointerdown", outside);
+    const list = menu.current;
+    const selected = list?.querySelector<HTMLButtonElement>('[aria-checked="true"]');
+    if (list && selected) {
+      selected.focus({preventScroll:true});
+      list.scrollTop = Math.max(0, selected.offsetTop - list.clientHeight / 2 + selected.offsetHeight / 2);
+      const top = list.getBoundingClientRect().top;
+      const offset = top + list.offsetHeight + 13 - window.innerHeight;
+      if (offset > 0) window.scrollBy({top:offset,behavior:"instant"});
+    }
+    return () => document.removeEventListener("pointerdown", outside);
+  }, [open]);
+
+  function close() {
+    setOpen(false);
+    toggle.current?.focus({preventScroll:true});
+  }
+  function keyboard(event: KeyboardEvent<HTMLDivElement>) {
+    if (!open || !menu.current) return;
+    if (event.key === "Escape") { event.preventDefault(); close(); return; }
+    const items = Array.from(menu.current.querySelectorAll("button"));
+    const at = items.indexOf(event.target as HTMLButtonElement);
+    const next = {ArrowDown: at + 1, ArrowUp: at - 1, Home: 0, End: items.length - 1}[event.key];
+    if (next == null) return;
+    event.preventDefault();
+    items[(next + items.length) % items.length].focus();
+  }
+
+  return (
+    <div className={styles.filter} ref={root} onKeyDown={keyboard}
+      onBlur={e=>{if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) setOpen(false)}}>
+      <button ref={toggle} type="button" className={styles.trigger}
+        aria-label={`Filter by ${label.toLowerCase()}, ${value}`} aria-expanded={open}
+        aria-haspopup="menu" aria-controls={open ? id : undefined} data-active={active}
+        onKeyDown={e=>{if (!open && (e.key==="ArrowDown" || e.key==="ArrowUp")) {e.preventDefault();setOpen(true)}}}
+        onClick={()=>setOpen(!open)}>
+        <span>{active ? value : label}</span>
+        <ChevronDown size={18} aria-hidden/>
+      </button>
+      {open && (
+        <div ref={menu} className={styles.options} id={id} role="menu" aria-label={label}>
+          {options.map(item=>(
+            <button key={item} type="button" role="menuitemradio" tabIndex={-1}
+              aria-checked={item===value}
+              onClick={()=>{onSelect(item);close()}}>
+              {item==="All" ? "All " + label.toLowerCase() + "s" : item}
+              {item===value && <Check size={18} aria-hidden/>}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+type Props = ReturnType<typeof useCatalogFilters> & {
   idPrefix: string;
-  query: string;
-  selectedCategory: ProductCategoryFilter;
-  selectedTherapeuticArea: TherapeuticFilter;
   resultCount: number;
   totalCount: number;
-  onFilterChange: (key: CatalogFilterKey, value: string) => void;
-  action?: ReactNode;
+  aids: boolean;
 };
 
 export default function CatalogFilters({
-  idPrefix,
-  query,
-  selectedCategory,
-  selectedTherapeuticArea,
-  resultCount,
-  totalCount,
-  onFilterChange,
-  action,
-}: CatalogFiltersProps) {
-  const therapeuticFilters: TherapeuticFilter[] = ["All", ...therapeuticAreas];
-
+  query, selectedCategory, selectedTherapeuticArea, replaceFilter, idPrefix, resultCount, totalCount, aids,
+}: Props) {
+  const search = useRef<HTMLInputElement>(null);
+  const [draft, setDraft] = useState(query);
+  useEffect(()=>setDraft(query),[query]);
+  const apply = (value: string) => {
+    setDraft(value);
+    replaceFilter("q", value);
+  };
   return (
-    <div className="surface-card p-4 sm:p-5">
-      <label className="relative block">
-        <Search
-          className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-slate"
-          aria-hidden="true"
-        />
-        <input
-          type="search"
-          value={query}
-          onChange={(event) => onFilterChange("q", event.target.value)}
-          placeholder="Search brand or composition..."
-          aria-label="Search by brand or composition"
-          className="h-[52px] w-full rounded-full border border-line bg-paper pl-12 pr-5 text-base text-ink outline-none transition placeholder:text-slate/65 focus-visible:border-blue focus-visible:bg-white focus-visible:ring-4 focus-visible:ring-blue/60"
-        />
-      </label>
-
-      <div className="mt-4 border-t border-line pt-4">
-        <MobileFilterMenu
-          id={`${idPrefix}-category`}
-          label="Filter by dosage form"
-          value={selectedCategory}
-          options={productCategoryFilters.map((category) => ({
-            value: category,
-            label: getProductCategoryLabel(category),
-          }))}
-          onChange={(value) => onFilterChange("category", value)}
-        />
-
-        <MobileFilterMenu
-          id={`${idPrefix}-therapeutic`}
-          label="Filter by therapeutic area"
-          value={selectedTherapeuticArea}
-          options={therapeuticFilters.map((area) => ({
-            value: area,
-            label: area,
-          }))}
-          onChange={(value) => onFilterChange("therapeutic", value)}
-        />
-
-        <div className="hidden space-y-4 sm:block">
-          <FilterRow label="Dosage form">
-            {productCategoryFilters.map((category) => (
-              <FilterChip
-                key={category}
-                label={getProductCategoryLabel(category)}
-                isSelected={selectedCategory === category}
-                onClick={() => onFilterChange("category", category)}
-              />
-            ))}
-          </FilterRow>
-
-          <FilterRow label="Therapeutic area">
-            {therapeuticFilters.map((area) => (
-              <FilterChip
-                key={area}
-                label={area}
-                isSelected={selectedTherapeuticArea === area}
-                onClick={() => onFilterChange("therapeutic", area)}
-              />
-            ))}
-          </FilterRow>
-        </div>
-
-        <div className="mt-5 flex flex-col gap-3 border-t border-line pt-4 sm:flex-row sm:items-center sm:justify-between">
-          <p
-            role="status"
-            aria-live="polite"
-            className="text-sm font-bold text-slate"
-          >
-            {resultCount} of {totalCount} products
-          </p>
-          {action}
-        </div>
+    <div id={idPrefix} className={styles.filters} role="search" aria-label={aids?"Search visual aids":"Search the portfolio"}>
+      <div className={styles.search}>
+        <Search size={21} strokeWidth={1.9} aria-hidden />
+        <input ref={search} type="search" aria-label="Search by brand or composition"
+          autoComplete="off" placeholder="Search by brand or composition"
+          value={draft} onChange={e=>apply(e.target.value)}
+          onKeyDown={e=>{if(e.key==="Enter") e.currentTarget.blur()}} />
+        {draft && <button type="button" aria-label="Clear search" onClick={()=>{apply("");search.current?.focus({preventScroll:true})}}><X size={18}/></button>}
+        <span className={styles.status} role="status" aria-live="polite">
+          {resultCount === totalCount ? resultCount : `${resultCount} of ${totalCount}`} {aids ? "visual aids" : "products"}
+        </span>
+        <div className={styles.quickChat}><FloatingWhatsApp /></div>
       </div>
+      <FilterMenu id={idPrefix+"-category"} label="Dosage form" value={selectedCategory}
+        options={productCategoryFilters} onSelect={value=>replaceFilter("category",value)} />
+      <FilterMenu id={idPrefix+"-therapeutic"} label="Therapeutic area" value={selectedTherapeuticArea}
+        options={["All",...therapeuticAreas]} onSelect={value=>replaceFilter("therapeutic",value)} />
     </div>
-  );
-}
-
-function FilterRow({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div className="grid gap-3 md:grid-cols-[150px_1fr] md:items-start">
-      <p className="pt-2 text-sm font-bold text-slate">{label}</p>
-      <div className="flex flex-wrap gap-2">{children}</div>
-    </div>
-  );
-}
-
-function FilterChip({
-  label,
-  isSelected,
-  onClick,
-}: {
-  label: string;
-  isSelected: boolean;
-  onClick: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-pressed={isSelected}
-      className={`h-[38px] shrink-0 rounded-full border px-4 text-sm font-bold transition focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-blue/60 ${
-        isSelected
-          ? "border-blue bg-blue text-white shadow-soft"
-          : "border-line bg-paper text-blue hover:border-tealDark hover:text-tealDark"
-      }`}
-    >
-      {label}
-    </button>
   );
 }

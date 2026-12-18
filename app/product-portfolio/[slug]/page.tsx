@@ -1,8 +1,9 @@
+import { productSlug } from "@/data/productUrls";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import ProductDetailView from "@/components/ProductDetailView";
 import { getTherapeuticArea } from "@/data/productMeta";
-import { products } from "@/data/products";
+import { catalog } from "@/lib/content";
 import { getProductMetadata, getProductStructuredData } from "@/lib/productSeo";
 
 type ProductPageProps = {
@@ -11,15 +12,14 @@ type ProductPageProps = {
   }>;
 };
 
-export function generateStaticParams() {
-  return products.map((product) => ({ slug: product.slug }));
-}
+export const dynamic = "force-dynamic";
 
 export async function generateMetadata({
   params,
 }: ProductPageProps): Promise<Metadata> {
+  const products=await catalog(false);
   const { slug } = await params;
-  const product = products.find((item) => item.slug === slug);
+  const product = products.find((item) => productSlug(item.slug) === slug);
 
   if (!product) {
     return { title: "Product Not Found" };
@@ -31,8 +31,9 @@ export async function generateMetadata({
 export default async function ProductPortfolioDetailPage({
   params,
 }: ProductPageProps) {
+  const products=await catalog(false);
   const { slug } = await params;
-  const productIndex = products.findIndex((item) => item.slug === slug);
+  const productIndex = products.findIndex((item) => productSlug(item.slug) === slug);
   const product = products[productIndex];
 
   if (!product) {
@@ -44,12 +45,12 @@ export default async function ProductPortfolioDetailPage({
     .filter(
       (item) =>
         item.slug !== product.slug &&
-        getTherapeuticArea(item) === therapeuticArea,
+        !product.hidden?.area && !item.hidden?.area && getTherapeuticArea(item) === therapeuticArea,
     )
     .sort((first, second) => first.brandName.localeCompare(second.brandName))
     .slice(0, 4);
 
-  const structuredData = getProductStructuredData(product);
+  const structuredData = await getProductStructuredData(product);
 
   return (
     <>
@@ -67,7 +68,7 @@ export default async function ProductPortfolioDetailPage({
         }
         relatedProducts={relatedProducts}
         routeBase="/product-portfolio"
-        backLabel="Product Portfolio"
+        backLabel="Product portfolio"
         showBasketAction={false}
       />
     </>

@@ -29,3 +29,6 @@ screenshots/
 /android/keystore.properties
 /android/app/*.jks
 /android/app/*.keystore
+private/
+.test-data/
+*.local.cjs

@@ -1,33 +1,44 @@
-import Link from "next/link";
-import { ArrowRight } from "lucide-react";
+import { thumbnailUrl } from "@/data/productUrls";
+import type { Product } from "@/data/products";
+import { useWebsite } from "./WebsiteSettings";
+import { Title } from "./story/Headline";
+import type { CatalogMode } from "./CatalogSearchBoundary";
+import CatalogDocuments from "./CatalogDocuments";
 import styles from "./CatalogHeader.module.css";
 
-type CatalogHeaderProps = {
-  current: "portfolio" | "presentation";
-};
-
-export default function CatalogHeader({ current }: CatalogHeaderProps) {
-  const isPortfolio = current === "portfolio";
-
+export default function CatalogHeader({ current, products }: { current: CatalogMode; products: Product[] }) {
+  const {company, catalogue:c,visibility:v}=useWebsite();
+  const keys=["lycron-cap","macron-oil-60-ml","heptamac"];
+  const usable=products.filter(p=>p.visualAidImage||p.productImages?.length);
+  const first=keys.flatMap(slug=>usable.filter(p=>p.slug===slug));
+  const covers=[...first,...usable.filter(p=>!keys.includes(p.slug))].slice(0,3);
+  const useCover=c.image!=="/care/stage0.webp" || (first.length===3 && first.every(p=>!p.hidden?.name&&p.productImages?.[0]?.src.startsWith("/product-photos/")));
+  const portfolio = current === "portfolio";
   return (
-    <header className={styles.header}>
-      <div className={styles.copy}>
-        <h1 className={styles.title}>
-          {isPortfolio ? "Product Portfolio" : "Visual Aid Portfolio"}
-        </h1>
-        <p className={styles.description}>
-          {isPortfolio
-            ? "Browse product photos, compositions and dosage forms."
-            : "Browse visual aids and create a product presentation."}
-        </p>
+    <header className={styles.mast}>
+      <div className={styles.contours} aria-hidden />
+      <div className={`mc-boundary ${styles.frame}`}>
+        <div className={styles.headline}>
+          <p className={styles.eyebrow}>{company.name}</p>
+          <h1><Title text={portfolio ? c.portfolioTitle : c.visualTitle}/></h1>
+        </div>
+        <div className={styles.tools}>
+          {portfolio ? <CatalogDocuments /> : v.slideIntro && (
+            <p className={styles.description}>{c.visualIntro}</p>
+          )}
+        </div>
+        <div aria-hidden className={styles.visual}>
+          {(portfolio?v.cover:v.slidesCover) && (portfolio && useCover ? (
+            <img className={styles.products} src={c.image} alt="" width={1680} height={840} fetchPriority="high" />
+          ) : (
+            <div className={styles.deck}>
+              {covers.map(p => (
+                <img key={p.slug} src={thumbnailUrl(p, !portfolio||!p.productImages?.length)} alt="" width={800} height={450} />
+              ))}
+            </div>
+          ))}
+        </div>
       </div>
-      <Link
-        href={isPortfolio ? "/doctor-presentation" : "/product-portfolio"}
-        className={styles.crossLink}
-      >
-        {isPortfolio ? "Visual Aid Portfolio" : "Product Portfolio"}
-        <ArrowRight size={18} aria-hidden="true" />
-      </Link>
     </header>
   );
 }

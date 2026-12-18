@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import type { NextConfig } from "next";
 
 const isDevelopment = process.env.NODE_ENV === "development";
@@ -18,31 +19,25 @@ const contentSecurityPolicy = [
 ].join("; ");
 
 const nextConfig: NextConfig = {
-  async redirects() {
-    return ["product-portfolio", "doctor-presentation", "products", "visual-aids"].flatMap((route) => {
-      const canonicalRoute = route === "products"
-        ? "product-portfolio"
-        : route === "visual-aids" ? "doctor-presentation" : route;
-      return [
-        {
-          source: `/${route}/myovit`,
-          destination: `/${canonicalRoute}/vitabank-tablets`,
-          permanent: true,
-        },
-        ...["etr", "metoron", "vtrocef"].map((family) => ({
-          source: `/${route}/${family}`,
-          destination: `/${canonicalRoute}?q=${family}`,
-          permanent: true,
-        })),
-      ];
-    });
+  images: { unoptimized:true },
+  poweredByHeader:false,
+  devIndicators:false,
+  experimental:{cpus:4},
+  outputFileTracingIncludes:{
+    "/admin/**":["./admin/*.html","./admin/*.css","./admin/app.js","./admin/icons.svg","./public/_redirects"]
   },
-  images: {
-    formats: ["image/avif", "image/webp"],
-    minimumCacheTTL: 31_536_000,
+  async redirects(){
+    return readFileSync("public/_redirects","utf8").trim().split(/\r?\n/).filter(line=>line.startsWith("/")).map(line=>{
+      const [source,destination]=line.split(/\s+/);
+      return {source,destination,permanent:true};
+    });
   },
   async headers() {
     return [
+      { source:"/admin/:path*", headers:[
+        {key:"X-Robots-Tag",value:"noindex, nofollow, noarchive, nosnippet"},
+        {key:"Cache-Control",value:"private, no-store, max-age=0"},
+      ]},
       {
         source: "/(.*)",
         headers: [

@@ -1,24 +1,22 @@
 import type { MetadataRoute } from "next";
-import { products } from "@/data/products";
+import { content } from "@/lib/content";
+import { productSlug } from "@/data/productUrls";
 import { absoluteUrl, SITE_LAST_UPDATED } from "@/data/seo";
 
-export default function sitemap(): MetadataRoute.Sitemap {
-  const mainPages: MetadataRoute.Sitemap = [
-    { url: absoluteUrl("/"), lastModified: SITE_LAST_UPDATED },
-    { url: absoluteUrl("/about"), lastModified: SITE_LAST_UPDATED },
-    { url: absoluteUrl("/product-portfolio"), lastModified: SITE_LAST_UPDATED },
-    { url: absoluteUrl("/doctor-presentation"), lastModified: SITE_LAST_UPDATED },
-    { url: absoluteUrl("/company-info"), lastModified: SITE_LAST_UPDATED },
-    { url: absoluteUrl("/contact"), lastModified: SITE_LAST_UPDATED },
+export const dynamic = "force-dynamic";
+
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
+  const {products,updated}=(await content());
+  const pages = ["/", "/about", "/product-portfolio", "/doctor-presentation",
+    "/company-info", "/contact", "/privacy-policy", "/terms-and-conditions", "/cookie-policy"];
+  // Each visual aid shares its product canonical. List both assets once on that page.
+  return [
+    ...pages.map(path => ({ url: absoluteUrl(path), lastModified: updated })),
+    ...products.map(product => ({
+      url: absoluteUrl("/product-portfolio/" + productSlug(product.slug)),
+      lastModified: product.updated || updated,
+      images: [...(product.productImages ?? []).map(photo => absoluteUrl(photo.src)),
+        ...(product.visualAidImage?[absoluteUrl(product.visualAidImage)]:[])],
+    })),
   ];
-
-  const portfolioProductPages: MetadataRoute.Sitemap = products.map((product) => ({
-    url: absoluteUrl(`/product-portfolio/${product.slug}`),
-    lastModified: SITE_LAST_UPDATED,
-    images: product.productImages?.map((photo) => absoluteUrl(photo.src)),
-  }));
-
-  // Visual-aid details declare their product detail as canonical. Keep the
-  // sitemap consistent with that preference while retaining the library index.
-  return [...mainPages, ...portfolioProductPages];
 }

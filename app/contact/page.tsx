@@ -1,125 +1,65 @@
+import { COMPANY_SOCIAL_IMAGE } from "@/data/seo";
 import type { Metadata } from "next";
-import { Globe2, Mail, MapPin, MessageCircle, Phone } from "lucide-react";
-import type { ReactElement } from "react";
-import { company } from "@/data/company";
+import { ArrowUpRight, MapPin, Mail, MessageCircle, Phone } from "lucide-react";
+import { companyInfo,content } from "@/lib/content";
+import "@/components/story/care.css";
+import styles from "./contact.module.css";
 
-const DESCRIPTION =
-  "Find Macron Health Care's contact details, registered office in Ahmedabad and depot in Jaipur.";
-
+const description = "Contact Macron Health Care by phone, email or WhatsApp and find our registered office and depot.";
 export const metadata: Metadata = {
   title: "Contact Us",
-  description: DESCRIPTION,
+  description,
   alternates: { canonical: "/contact" },
   openGraph: {
-    url: "/contact",
-    title: "Contact Macron Health Care",
-    description: DESCRIPTION,
-  },
+    siteName: "Macron Health Care", locale: "en_IN", type: "website",
+    images: [COMPANY_SOCIAL_IMAGE],
+    url: "/contact", title: "Contact Macron Health Care", description },
 };
 
-export default function ContactPage() {
-  const contactChannels = [
-    {
-      icon: <MessageCircle />,
-      label: "WhatsApp",
-      value: company.contactLinks.whatsapp.display,
-      href: company.contactLinks.whatsapp.href,
-      external: true,
-    },
-    {
-      icon: <Phone />,
-      label: "Phone",
-      value: company.contactLinks.phone.display,
-      href: company.contactLinks.phone.href,
-      external: false,
-    },
-    {
-      icon: <Mail />,
-      label: "Email",
-      value: company.contactLinks.email.display,
-      href: company.contactLinks.email.href,
-      external: false,
-    },
-    {
-      icon: <Globe2 />,
-      label: "Website",
-      value: company.contactLinks.website.display,
-      href: company.contactLinks.website.href,
-      external: false,
-    },
-  ];
+export default async function ContactPage() {
+  const company=await companyInfo(),c=(await content()).site.company,v=(await content()).site.visibility;
+  const channels = [
+  { label: "Phone", icon: Phone, ...company.contactLinks.phone },
+  { label: "Email", icon: Mail, ...company.contactLinks.email },
+  { label: "WhatsApp", icon: MessageCircle, ...company.contactLinks.whatsapp, display: "Start a chat" },
+].filter((_,i)=>[v.contactPhone,v.contactEmail,v.contactChat][i]);
+
 
   return (
-    <section className="page-shell py-10 sm:py-14">
-      <div className="max-w-3xl">
-        <p className="eyebrow">{company.displayName}</p>
-        <h1 className="page-heading mt-3">
-          Contact us
-        </h1>
-        <p className="mt-4 text-lg leading-8 text-slate">
-          Reach the Macron Health Care team by WhatsApp, phone, or email.
-        </p>
+    <div className="care">
+      <div className={`mc-boundary ${styles.contact}`}>
+        <section aria-labelledby="contact-title">
+          <p className="pc-kicker">{company.displayName}</p>
+          <h1 id="contact-title" className="pc-display">Contact <em>us</em></h1>
+          {v.contactIntro&&<p className={`pc-body ${styles.intro}`}>{c.intro}</p>}
+          <ul className={styles.channels}>
+            {channels.map(({ label, icon: Icon, display, href }) => (
+              <li key={label}>
+                <a href={href} rel="noopener noreferrer" target={label === "WhatsApp" ? "_blank" : undefined}>
+                  <span className={styles.symbol}><Icon size={22} strokeWidth={1.8} aria-hidden /></span>
+                  <span><span className={styles.label}>{label}</span><span className={styles.value}>{display}</span></span>
+                  <ArrowUpRight size={21} aria-hidden />
+                </a>
+              </li>
+            ))}
+          </ul>
+        </section>
+        {v.locations&&<section className={styles.locations} aria-labelledby="offices-title">
+          <h2 className="pc-kicker" id="offices-title">Our locations</h2>
+          {company.addresses.map(({ label, lines }, index) => {
+            const city = index === 0 ? c.city1 : c.city2;
+            const maps = "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(lines.join(" "));
+            return <div key={label} className={styles.location}>
+              <h3>{city}</h3>
+              <p className={styles.office}>{index === 0 ? "Registered office" : "Operational depot"}</p>
+              <address>{lines.join(" ")}</address>
+              {v.maps&&<a href={maps} target="_blank" rel="noopener noreferrer" aria-label={"View " + city + " on Google Maps (opens in a new tab)"}>
+                <MapPin size={17} aria-hidden /> View on map <ArrowUpRight size={16} aria-hidden />
+              </a>}
+            </div>;
+          })}
+        </section>}
       </div>
-
-      <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {contactChannels.map((channel) => (
-          <ContactChannel key={channel.label} {...channel} />
-        ))}
-      </div>
-
-      <section className="mt-10">
-        <h2 className="section-heading">Our locations</h2>
-        <div className="mt-4 grid gap-4 lg:grid-cols-2">
-          {company.addresses.map((address) => (
-            <article key={address.label} className="surface-card flex gap-4 p-6">
-              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-porcelain text-tealDark">
-                <MapPin className="h-5 w-5" aria-hidden="true" />
-              </span>
-              <div>
-                <h3 className="font-heading text-lg font-semibold text-blue">
-                  {address.label}
-                </h3>
-                <address className="mt-2 not-italic leading-7 text-slate">
-                  {address.lines.map((line) => (
-                    <span key={line} className="block">
-                      {line}
-                    </span>
-                  ))}
-                </address>
-              </div>
-            </article>
-          ))}
-        </div>
-      </section>
-    </section>
-  );
-}
-
-function ContactChannel({
-  icon,
-  label,
-  value,
-  href,
-  external,
-}: {
-  icon: ReactElement;
-  label: string;
-  value: string;
-  href: string;
-  external: boolean;
-}) {
-  return (
-    <a
-      href={href}
-      target={external ? "_blank" : undefined}
-      rel={external ? "noopener noreferrer" : undefined}
-      className="surface-card block p-5 transition hover:-translate-y-0.5 hover:border-blue/35 hover:shadow-premium"
-    >
-      <span className="flex h-11 w-11 items-center justify-center rounded-full bg-porcelain text-tealDark [&_svg]:h-5 [&_svg]:w-5">
-        {icon}
-      </span>
-      <p className="mt-4 field-label">{label}</p>
-      <p className="mt-2 break-words text-base font-semibold leading-6 text-blue">{value}</p>
-    </a>
+    </div>
   );
 }

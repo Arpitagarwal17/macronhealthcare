@@ -1,9 +1,10 @@
-const CACHE_VERSION = "macron-field-v9-2026-10-14";
+const CACHE_VERSION = "macron-field-v12-2026-12-18";
 const SHELL_CACHE = `${CACHE_VERSION}-shell`;
 const VISUAL_AID_CACHE = "macron-field-visual-aids";
 const RUNTIME_CACHE = `${CACHE_VERSION}-runtime`;
 const APP_SHELL = [
   "/",
+  "/about",
   "/product-portfolio",
   "/doctor-presentation",
   "/basket",
@@ -134,7 +135,7 @@ self.addEventListener("fetch", (event) => {
   }
 
   const url = new URL(request.url);
-  if (url.origin !== self.location.origin) {
+  if (url.origin !== self.location.origin || /^\/(?:admin|api)(?:\/|$)/.test(url.pathname)) {
     return;
   }
 

@@ -1,32 +1,25 @@
+import { CATALOGUE_SOCIAL_IMAGE } from "@/data/seo";
+import { catalogueList } from "@/lib/productSeo";
 import type { Metadata } from "next";
-import CatalogHeader from "@/components/CatalogHeader";
-import { VisualAidPortfolioCatalog } from "@/components/CatalogSearchBoundary";
-import { products } from "@/data/products";
+import Catalog from "@/components/CatalogSearchBoundary";
+import { catalog, content } from "@/lib/content";
 
-const DESCRIPTION =
-  "Browse Macron Health Care visual aids, add products to your basket, and export your presentation as PDF or PowerPoint.";
+export async function generateMetadata(): Promise<Metadata> {
+  const {catalogue, company}=(await content()).site;
+  const title=catalogue.visualTitle,description=catalogue.visualText;
+  return {title,description,alternates:{canonical:"/doctor-presentation"},
+    openGraph:{siteName:company.name,locale:"en_IN",type:"website",url:"/doctor-presentation",images:[CATALOGUE_SOCIAL_IMAGE],title:title+" | "+company.name,description}};
+}
 
-export const metadata: Metadata = {
-  title: "Visual Aid Portfolio",
-  description: DESCRIPTION,
-  alternates: { canonical: "/doctor-presentation" },
-  openGraph: {
-    url: "/doctor-presentation",
-    title: "Visual Aid Portfolio | Macron Health Care",
-    description: DESCRIPTION,
-  },
-};
-
-export default function DoctorPresentationPage() {
+export default async function DoctorPresentationPage() {
+  const products=await catalog(true);
+  const list = await catalogueList(products, true);
   return (
-    <section className="page-shell py-10 sm:py-12">
-      <div className="mx-auto max-w-[1200px]">
-        <div className="mb-8">
-          <CatalogHeader current="presentation" />
-        </div>
-
-        <VisualAidPortfolioCatalog products={products} />
-      </div>
-    </section>
+    <>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{
+        __html: JSON.stringify(list).replace(/</g, "\\u003c"),
+      }} />
+      <Catalog current="presentation" products={products} />
+    </>
   );
 }

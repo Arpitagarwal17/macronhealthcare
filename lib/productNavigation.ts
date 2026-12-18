@@ -1,3 +1,5 @@
+import { productSlug } from "@/data/productUrls";
+
 export type ProductRouteBase = "/product-portfolio" | "/doctor-presentation";
 
 const NAVIGATION_ORIGIN = "https://catalogue.invalid";
@@ -53,7 +55,7 @@ export function sanitizeProductReturnTo(value: string | null | undefined): strin
   if (!target) return null;
   if (!target.slug) return catalogueTarget(target);
 
-  const pathname = `${target.routeBase}/${target.slug}`;
+  const pathname = `${target.routeBase}/${productSlug(target.slug)}`;
   const parent = parseTarget(target.url.searchParams.get("returnTo"));
   if (!parent || parent.slug) return pathname;
   return detailHref(target.routeBase, target.slug, catalogueTarget(parent));
@@ -75,7 +77,7 @@ export function catalogueReturnHref(
 
 function detailHref(routeBase: ProductRouteBase, slug: string, returnTo: string): string {
   const params = new URLSearchParams({ returnTo });
-  return `${routeBase}/${slug}?${params}`;
+  return `${routeBase}/${productSlug(slug)}?${params}`;
 }
 
 function underlyingCatalogue(
@@ -98,7 +100,9 @@ export function catalogueProductHref(
   slug: string,
   search = "",
 ): string {
-  return detailHref(routeBase, slug, catalogueReturnHref(routeBase, slug, search));
+  const back = catalogueReturnHref(routeBase, slug, search);
+  // Only filtered views need return state. Ordinary links have one stable URL.
+  return back.includes("?") ? detailHref(routeBase, slug, back) : `${routeBase}/${productSlug(slug)}`;
 }
 
 export function productBackHref(
@@ -108,7 +112,7 @@ export function productBackHref(
 ): string {
   const safeReturn = sanitizeProductReturnTo(returnTo);
   const target = parseTarget(safeReturn);
-  if (target?.routeBase === routeBase && target.slug === slug) {
+  if (target?.routeBase === routeBase && target.slug && productSlug(target.slug) === productSlug(slug)) {
     return underlyingCatalogue(safeReturn, routeBase, slug);
   }
   return safeReturn ?? catalogueReturnHref(routeBase, slug);
@@ -124,9 +128,10 @@ export function productCounterpartHref(
     : "/product-portfolio";
   const safeReturn = sanitizeProductReturnTo(returnTo);
   const target = parseTarget(safeReturn);
-  if (target?.routeBase === counterpart && target.slug === slug && safeReturn) {
+  if (target?.routeBase === counterpart && target.slug && productSlug(target.slug) === productSlug(slug) && safeReturn) {
     return safeReturn;
   }
+  if (!safeReturn) return `${counterpart}/${productSlug(slug)}`;
   const currentDetail = detailHref(
     routeBase,
     slug,
@@ -141,6 +146,7 @@ export function contextualProductHref(
   slug: string,
   returnTo: string | null | undefined,
 ): string {
+  if (!returnTo) return `${routeBase}/${productSlug(slug)}`;
   return detailHref(routeBase, slug, underlyingCatalogue(returnTo, routeBase, slug));
 }
 
@@ -148,7 +154,7 @@ export function productBackLabel(href: string, fallbackLabel: string): string {
   const target = parseTarget(href);
   if (!target) return fallbackLabel;
   if (!target.slug) {
-    return target.routeBase === "/product-portfolio" ? "Product Portfolio" : "Visual Aid Portfolio";
+    return target.routeBase === "/product-portfolio" ? "Product portfolio" : "Visual aids";
   }
-  return target.routeBase === "/product-portfolio" ? "Back to Product" : "Back to Visual Aid";
+  return target.routeBase === "/product-portfolio" ? "Back to product" : "Back to visual aid";
 }

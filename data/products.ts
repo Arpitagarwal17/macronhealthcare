@@ -5,15 +5,26 @@ export type ProductPhoto = {
   label: string;
 };
 
+export type RetailDetails = { mrp?: string; packSize?: string; gst?: string };
+
 export type Product = {
+  retail?: RetailDetails;
   slug: string;
+  path?: string;
+  area?: import("./productMeta").TherapeuticArea;
+  category?: import("./productCategories").ProductCategory;
+  status?: "draft" | "hidden" | "visible" | "trash";
+  hidden?:Partial<Record<"name"|"form"|"category"|"area"|"composition"|"photo"|"aid"|"download"|"enquiry"|"marketer"|"related"|"seo",boolean>>;
+  updated?: string;
+  seoTitle?: string;
+  seoDescription?: string;
   brandName: string;
   composition: string;
   dosageForm: string;
   productImages?: ProductPhoto[];
   visualAidImage: string;
-  visualAidWidth?: number;
-  visualAidHeight?: number;
+  visualAidWidth: number;
+  visualAidHeight: number;
 };
 
 export const products: Product[] = [
@@ -25,13 +36,15 @@ export const products: Product[] = [
     dosageForm: "Syrup",
     productImages: [
       {
-        src: "/product-photos/apcon-200ml.jpg",
+        src: "/product-photos/apcon.jpg",
         width: 1671,
         height: 941,
         label: "Apcon Syrup",
       },
     ],
-    visualAidImage: "/visual-aids/apcon.jpg",
+    visualAidImage: "/visual-aids/apcon-visual-aid.jpg",
+    visualAidWidth: 1672,
+    visualAidHeight: 941,
   },
   {
     slug: "cloper",
@@ -46,7 +59,9 @@ export const products: Product[] = [
         label: "Cloper Tablets",
       },
     ],
-    visualAidImage: "/visual-aids/cloper.jpg",
+    visualAidImage: "/visual-aids/cloper-visual-aid.jpg",
+    visualAidWidth: 1672,
+    visualAidHeight: 941,
   },
   {
     slug: "curix-200",
@@ -62,7 +77,7 @@ export const products: Product[] = [
         label: "Curix-200 Tablets",
       },
     ],
-    visualAidImage: "/visual-aids/curix-200.jpg",
+    visualAidImage: "/visual-aids/curix-200-visual-aid.jpg",
     visualAidWidth: 1280,
     visualAidHeight: 720,
   },
@@ -79,7 +94,7 @@ export const products: Product[] = [
         label: "Curix-OC Tablets",
       },
     ],
-    visualAidImage: "/visual-aids/curix-oc.jpg",
+    visualAidImage: "/visual-aids/curix-oc-visual-aid.jpg",
     visualAidWidth: 1280,
     visualAidHeight: 720,
   },
@@ -96,7 +111,9 @@ export const products: Product[] = [
         label: "DRT Tablets",
       },
     ],
-    visualAidImage: "/visual-aids/drt.jpg",
+    visualAidImage: "/visual-aids/drt-visual-aid.jpg",
+    visualAidWidth: 1672,
+    visualAidHeight: 941,
   },
   {
     slug: "drt-plus",
@@ -111,7 +128,7 @@ export const products: Product[] = [
         label: "DRT-PLUS Tablets",
       },
     ],
-    visualAidImage: "/visual-aids/drt-plus.jpg",
+    visualAidImage: "/visual-aids/drt-plus-visual-aid.jpg",
     visualAidWidth: 1280,
     visualAidHeight: 720,
   },
@@ -128,14 +145,16 @@ export const products: Product[] = [
         label: "Ecitron-Plus Tablets",
       },
     ],
-    visualAidImage: "/visual-aids/ecitron-plus.jpg",
+    visualAidImage: "/visual-aids/ecitron-plus-visual-aid.jpg",
+    visualAidWidth: 1672,
+    visualAidHeight: 941,
   },
   {
     slug: "emifurt-500",
     brandName: "Emifurt-500",
     composition: "Amikacin 500 mg",
     dosageForm: "Injection",
-    visualAidImage: "/visual-aids/emifurt-500-v2.jpg",
+    visualAidImage: "/visual-aids/emifurt-500-visual-aid.jpg",
     visualAidWidth: 1672,
     visualAidHeight: 941,
   },
@@ -152,7 +171,7 @@ export const products: Product[] = [
         label: "ETR-90 Tablets",
       },
     ],
-    visualAidImage: "/visual-aids/etr-90-120.jpg",
+    visualAidImage: "/visual-aids/etr-90-visual-aid.jpg",
     visualAidWidth: 1280,
     visualAidHeight: 853,
   },
@@ -169,7 +188,7 @@ export const products: Product[] = [
         label: "ETR-120 Tablets",
       },
     ],
-    visualAidImage: "/visual-aids/etr-90-120.jpg",
+    visualAidImage: "/visual-aids/etr-120-visual-aid.jpg",
     visualAidWidth: 1280,
     visualAidHeight: 853,
   },
@@ -186,7 +205,7 @@ export const products: Product[] = [
         label: "ETR-PLUS Tablets",
       },
     ],
-    visualAidImage: "/visual-aids/etr-plus.jpg",
+    visualAidImage: "/visual-aids/etr-plus-visual-aid.jpg",
     visualAidWidth: 1280,
     visualAidHeight: 720,
   },
@@ -203,7 +222,9 @@ export const products: Product[] = [
         label: "ETR-TH Tablets",
       },
     ],
-    visualAidImage: "/visual-aids/etr-th.jpg",
+    visualAidImage: "/visual-aids/etr-th-visual-aid.jpg",
+    visualAidWidth: 1672,
+    visualAidHeight: 941,
   },
   {
     slug: "ferronica-syrup",
@@ -213,13 +234,15 @@ export const products: Product[] = [
     dosageForm: "Suspension",
     productImages: [
       {
-        src: "/product-photos/ferronica-xt-200ml-20261014-v2.jpg",
+        src: "/product-photos/ferronica-xt.jpg",
         width: 1672,
         height: 941,
         label: "Ferronica-XT 200 ml Suspension",
       },
     ],
-    visualAidImage: "/visual-aids/ferronica-xt-20261014-v2.jpg",
+    visualAidImage: "/visual-aids/ferronica-xt-visual-aid.jpg",
+    visualAidWidth: 1672,
+    visualAidHeight: 941,
   },
   {
     slug: "ferronica-drop",
@@ -229,13 +252,15 @@ export const products: Product[] = [
     dosageForm: "Drops",
     productImages: [
       {
-        src: "/product-photos/ferronica-drops-15ml.jpg",
+        src: "/product-photos/ferronica-drops.jpg",
         width: 1672,
         height: 941,
         label: "Ferronica Drops",
       },
     ],
-    visualAidImage: "/visual-aids/ferronica-drop.jpg",
+    visualAidImage: "/visual-aids/ferronica-drops-visual-aid.jpg",
+    visualAidWidth: 1672,
+    visualAidHeight: 941,
   },
   {
     slug: "flt-20",
@@ -251,7 +276,9 @@ export const products: Product[] = [
         label: "FLT-20 Tablets",
       },
     ],
-    visualAidImage: "/visual-aids/flt-20.jpg",
+    visualAidImage: "/visual-aids/flt-20-visual-aid.jpg",
+    visualAidWidth: 1672,
+    visualAidHeight: 941,
   },
   {
     slug: "furakast-l",
@@ -267,7 +294,9 @@ export const products: Product[] = [
         label: "Furakast-L Tablets",
       },
     ],
-    visualAidImage: "/visual-aids/furakast-l.jpg",
+    visualAidImage: "/visual-aids/furakast-l-visual-aid.jpg",
+    visualAidWidth: 1672,
+    visualAidHeight: 941,
   },
   {
     slug: "gabonza-m",
@@ -282,7 +311,9 @@ export const products: Product[] = [
         label: "Gabonza-M Tablets",
       },
     ],
-    visualAidImage: "/visual-aids/gabonza-m.jpg",
+    visualAidImage: "/visual-aids/gabonza-m-visual-aid.jpg",
+    visualAidWidth: 1672,
+    visualAidHeight: 941,
   },
   {
     slug: "heptamac",
@@ -292,13 +323,15 @@ export const products: Product[] = [
     dosageForm: "Ayurvedic Liver Tonic",
     productImages: [
       {
-        src: "/product-photos/hepta-mac-200ml.jpg",
+        src: "/product-photos/heptamac.jpg",
         width: 1672,
         height: 941,
         label: "Hepta-Mac DS Ayurvedic Liver Tonic",
       },
     ],
-    visualAidImage: "/visual-aids/heptamac.jpg",
+    visualAidImage: "/visual-aids/heptamac-visual-aid.jpg",
+    visualAidWidth: 1672,
+    visualAidHeight: 941,
   },
   {
     slug: "lycron-cap",
@@ -308,13 +341,15 @@ export const products: Product[] = [
     dosageForm: "Soft Gelatin Capsules",
     productImages: [
       {
-        src: "/product-photos/lycron.jpg",
+        src: "/product-photos/lycron-capsules.jpg",
         width: 1672,
         height: 941,
         label: "Lycron Soft Gelatin Capsules",
       },
     ],
-    visualAidImage: "/visual-aids/lycron-cap.jpg",
+    visualAidImage: "/visual-aids/lycron-capsules-visual-aid.jpg",
+    visualAidWidth: 1672,
+    visualAidHeight: 941,
   },
   {
     slug: "lycron-syrup",
@@ -324,20 +359,24 @@ export const products: Product[] = [
     dosageForm: "Syrup",
     productImages: [
       {
-        src: "/product-photos/lycron-syrup-200ml.jpg",
+        src: "/product-photos/lycron-syrup.jpg",
         width: 3344,
         height: 1882,
         label: "Lycron Syrup",
       },
     ],
-    visualAidImage: "/visual-aids/lycron-syrup.jpg",
+    visualAidImage: "/visual-aids/lycron-syrup-visual-aid.jpg",
+    visualAidWidth: 1672,
+    visualAidHeight: 941,
   },
   {
     slug: "m-trox-1500-sb",
     brandName: "M-TROX 1500 SB",
     composition: "Ceftriaxone Sodium 1000 mg + Sulbactam Sodium 500 mg",
     dosageForm: "Injection",
-    visualAidImage: "/visual-aids/m-trox-1500-sb.jpg",
+    visualAidImage: "/visual-aids/m-trox-1500-sb-visual-aid.jpg",
+    visualAidWidth: 1672,
+    visualAidHeight: 941,
   },
   {
     slug: "maclo-p",
@@ -352,7 +391,9 @@ export const products: Product[] = [
         label: "Maclo-P Tablets",
       },
     ],
-    visualAidImage: "/visual-aids/maclo-p.jpg",
+    visualAidImage: "/visual-aids/maclo-p-visual-aid.jpg",
+    visualAidWidth: 1672,
+    visualAidHeight: 941,
   },
   {
     slug: "maclo-th",
@@ -367,7 +408,9 @@ export const products: Product[] = [
         label: "Maclo-TH Tablets",
       },
     ],
-    visualAidImage: "/visual-aids/maclo-th.jpg",
+    visualAidImage: "/visual-aids/maclo-th-visual-aid.jpg",
+    visualAidWidth: 1672,
+    visualAidHeight: 941,
   },
   {
     slug: "maclodase-p",
@@ -383,7 +426,9 @@ export const products: Product[] = [
         label: "Maclodase-P Tablets",
       },
     ],
-    visualAidImage: "/visual-aids/maclodase-p.jpg",
+    visualAidImage: "/visual-aids/maclodase-p-visual-aid.jpg",
+    visualAidWidth: 1672,
+    visualAidHeight: 941,
   },
   {
     slug: "macrifa-400",
@@ -398,7 +443,9 @@ export const products: Product[] = [
         label: "Macrifa-400 Tablets",
       },
     ],
-    visualAidImage: "/visual-aids/macrifa-400.jpg",
+    visualAidImage: "/visual-aids/macrifa-400-visual-aid.jpg",
+    visualAidWidth: 1672,
+    visualAidHeight: 941,
   },
   {
     slug: "macron-oil-60-ml",
@@ -414,7 +461,9 @@ export const products: Product[] = [
         label: "Macron Oil Ayurvedic Pain Relief Oil",
       },
     ],
-    visualAidImage: "/visual-aids/macron-oil-60-ml.jpg",
+    visualAidImage: "/visual-aids/macron-oil-visual-aid.jpg",
+    visualAidWidth: 1672,
+    visualAidHeight: 941,
   },
   {
     slug: "macron-cv-457",
@@ -424,13 +473,13 @@ export const products: Product[] = [
     dosageForm: "Dry Syrup",
     productImages: [
       {
-        src: "/product-photos/macron-cv-457-30ml.jpg",
+        src: "/product-photos/macron-cv-457.jpg",
         width: 1672,
         height: 940,
         label: "MACRON-CV 457 Dry Syrup",
       },
     ],
-    visualAidImage: "/visual-aids/macron-cv-457.jpg",
+    visualAidImage: "/visual-aids/macron-cv-457-visual-aid.jpg",
     visualAidWidth: 1280,
     visualAidHeight: 720,
   },
@@ -442,13 +491,15 @@ export const products: Product[] = [
     dosageForm: "Tablets",
     productImages: [
       {
-        src: "/product-photos/macron-cv-625-lb.jpg",
+        src: "/product-photos/macron-cv-625.jpg",
         width: 3344,
         height: 1882,
         label: "Macron-CV 625 LB Tablets",
       },
     ],
-    visualAidImage: "/visual-aids/macron-cv-625.jpg",
+    visualAidImage: "/visual-aids/macron-cv-625-visual-aid.jpg",
+    visualAidWidth: 1672,
+    visualAidHeight: 941,
   },
   {
     slug: "macron-pro",
@@ -464,7 +515,9 @@ export const products: Product[] = [
         label: "Macron-Pro Protein Powder",
       },
     ],
-    visualAidImage: "/visual-aids/macron-pro.jpg",
+    visualAidImage: "/visual-aids/macron-pro-visual-aid.jpg",
+    visualAidWidth: 1672,
+    visualAidHeight: 941,
   },
   {
     slug: "macroncal",
@@ -480,7 +533,7 @@ export const products: Product[] = [
         label: "Macroncal Tablets",
       },
     ],
-    visualAidImage: "/visual-aids/macroncal-2026-v2.jpg",
+    visualAidImage: "/visual-aids/macroncal-visual-aid.jpg",
     visualAidWidth: 1280,
     visualAidHeight: 720,
   },
@@ -492,13 +545,15 @@ export const products: Product[] = [
     dosageForm: "Drops",
     productImages: [
       {
-        src: "/product-photos/macroncal-d3-30ml.jpg",
+        src: "/product-photos/macroncal-drops.jpg",
         width: 3342,
         height: 1882,
         label: "Macroncal Drops",
       },
     ],
-    visualAidImage: "/visual-aids/macroncal-drop.jpg",
+    visualAidImage: "/visual-aids/macroncal-drops-visual-aid.jpg",
+    visualAidWidth: 1672,
+    visualAidHeight: 941,
   },
   {
     slug: "macroncef-200",
@@ -514,7 +569,7 @@ export const products: Product[] = [
         label: "Macroncef-200 Dispersible Tablets",
       },
     ],
-    visualAidImage: "/visual-aids/macroncef-200.jpg",
+    visualAidImage: "/visual-aids/macroncef-200-visual-aid.jpg",
     visualAidWidth: 1280,
     visualAidHeight: 720,
   },
@@ -526,13 +581,15 @@ export const products: Product[] = [
     dosageForm: "Dry Syrup",
     productImages: [
       {
-        src: "/product-photos/macroncef-50-30ml.jpg",
+        src: "/product-photos/macroncef-50.jpg",
         width: 1672,
         height: 941,
         label: "Macroncef-50 Dry Syrup",
       },
     ],
-    visualAidImage: "/visual-aids/macroncef-50.jpg",
+    visualAidImage: "/visual-aids/macroncef-50-visual-aid.jpg",
+    visualAidWidth: 1672,
+    visualAidHeight: 941,
   },
   {
     slug: "macronliv-300",
@@ -547,7 +604,9 @@ export const products: Product[] = [
         label: "Macronliv-300 Tablets",
       },
     ],
-    visualAidImage: "/visual-aids/macronliv-300.jpg",
+    visualAidImage: "/visual-aids/macronliv-300-visual-aid.jpg",
+    visualAidWidth: 1672,
+    visualAidHeight: 941,
   },
   {
     slug: "mactuss",
@@ -563,7 +622,9 @@ export const products: Product[] = [
         label: "Mactuss Cough Syrup",
       },
     ],
-    visualAidImage: "/visual-aids/mactuss.jpg",
+    visualAidImage: "/visual-aids/mactuss-visual-aid.jpg",
+    visualAidWidth: 1672,
+    visualAidHeight: 941,
   },
   {
     slug: "metoron-xl-25",
@@ -578,7 +639,9 @@ export const products: Product[] = [
         label: "Metoron-XL-25 Extended Release Tablets",
       },
     ],
-    visualAidImage: "/visual-aids/metoron.jpg",
+    visualAidImage: "/visual-aids/metoron-xl-25-visual-aid.jpg",
+    visualAidWidth: 1672,
+    visualAidHeight: 941,
   },
   {
     slug: "metoron-xl-50",
@@ -593,14 +656,18 @@ export const products: Product[] = [
         label: "Metoron-XL-50 Extended Release Tablets",
       },
     ],
-    visualAidImage: "/visual-aids/metoron.jpg",
+    visualAidImage: "/visual-aids/metoron-xl-50-visual-aid.jpg",
+    visualAidWidth: 1672,
+    visualAidHeight: 941,
   },
   {
     slug: "molly-forte-injection",
     brandName: "Molly-Forte",
     composition: "Methylcobalamin 1500 mcg",
     dosageForm: "Injection Dispo Pack",
-    visualAidImage: "/visual-aids/molly-forte-injection.jpg",
+    visualAidImage: "/visual-aids/molly-forte-injection-visual-aid.jpg",
+    visualAidWidth: 1672,
+    visualAidHeight: 941,
   },
   {
     slug: "molly-forte-tablet",
@@ -610,13 +677,13 @@ export const products: Product[] = [
     dosageForm: "Tablets",
     productImages: [
       {
-        src: "/product-photos/molly-forte.jpg",
+        src: "/product-photos/molly-forte-tablets.jpg",
         width: 3342,
         height: 1882,
         label: "Molly-Forte Tablets",
       },
     ],
-    visualAidImage: "/visual-aids/molly-forte-tablet-2026-v2.jpg",
+    visualAidImage: "/visual-aids/molly-forte-tablets-visual-aid.jpg",
     visualAidWidth: 1672,
     visualAidHeight: 941,
   },
@@ -633,7 +700,9 @@ export const products: Product[] = [
         label: "Myflez-6 Tablets",
       },
     ],
-    visualAidImage: "/visual-aids/myflez.jpg",
+    visualAidImage: "/visual-aids/myflez-6-visual-aid.jpg",
+    visualAidWidth: 1672,
+    visualAidHeight: 941,
   },
   {
     slug: "myorab-dsr",
@@ -649,7 +718,9 @@ export const products: Product[] = [
         label: "Myorab-DSR Capsules",
       },
     ],
-    visualAidImage: "/visual-aids/myorab-dsr.jpg",
+    visualAidImage: "/visual-aids/myorab-dsr-visual-aid.jpg",
+    visualAidWidth: 1672,
+    visualAidHeight: 941,
   },
   {
     slug: "myotral",
@@ -665,7 +736,9 @@ export const products: Product[] = [
         label: "Myotral Soft Gelatin Capsules",
       },
     ],
-    visualAidImage: "/visual-aids/myotral.jpg",
+    visualAidImage: "/visual-aids/myotral-visual-aid.jpg",
+    visualAidWidth: 1672,
+    visualAidHeight: 941,
   },
   {
     slug: "myotral-k27",
@@ -681,7 +754,9 @@ export const products: Product[] = [
         label: "Myotral-K27 Soft Gelatin Capsules",
       },
     ],
-    visualAidImage: "/visual-aids/myotral-k27.jpg",
+    visualAidImage: "/visual-aids/myotral-k27-visual-aid.jpg",
+    visualAidWidth: 1672,
+    visualAidHeight: 941,
   },
   {
     slug: "nimtek-p",
@@ -696,7 +771,9 @@ export const products: Product[] = [
         label: "Nimtek-P Tablets",
       },
     ],
-    visualAidImage: "/visual-aids/nimtek-p.jpg",
+    visualAidImage: "/visual-aids/nimtek-p-visual-aid.jpg",
+    visualAidWidth: 1672,
+    visualAidHeight: 941,
   },
   {
     slug: "nucis-plus",
@@ -712,7 +789,9 @@ export const products: Product[] = [
         label: "Nucis-Plus Tablets",
       },
     ],
-    visualAidImage: "/visual-aids/nucis-plus.jpg",
+    visualAidImage: "/visual-aids/nucis-plus-visual-aid.jpg",
+    visualAidWidth: 1672,
+    visualAidHeight: 941,
   },
   {
     slug: "ppday",
@@ -722,13 +801,15 @@ export const products: Product[] = [
     dosageForm: "Powder",
     productImages: [
       {
-        src: "/product-photos/ppday-25g.jpg",
+        src: "/product-photos/pp-day.jpg",
         width: 1672,
         height: 941,
         label: "PP-DAY Powder",
       },
     ],
-    visualAidImage: "/visual-aids/ppday.jpg",
+    visualAidImage: "/visual-aids/pp-day-visual-aid.jpg",
+    visualAidWidth: 1672,
+    visualAidHeight: 941,
   },
   {
     slug: "ppzol-dsr",
@@ -744,7 +825,9 @@ export const products: Product[] = [
         label: "PPZOL-DSR Sustained Release Capsules",
       },
     ],
-    visualAidImage: "/visual-aids/ppzol-dsr.jpg",
+    visualAidImage: "/visual-aids/ppzol-dsr-visual-aid.jpg",
+    visualAidWidth: 1672,
+    visualAidHeight: 941,
   },
   {
     slug: "propra-az",
@@ -760,7 +843,9 @@ export const products: Product[] = [
         label: "Propra-AZ Tablets",
       },
     ],
-    visualAidImage: "/visual-aids/propra-az.jpg",
+    visualAidImage: "/visual-aids/propra-az-visual-aid.jpg",
+    visualAidWidth: 1672,
+    visualAidHeight: 941,
   },
   {
     slug: "rabiday-dsr",
@@ -776,7 +861,9 @@ export const products: Product[] = [
         label: "Rabiday-DSR Capsules",
       },
     ],
-    visualAidImage: "/visual-aids/rabiday-dsr.jpg",
+    visualAidImage: "/visual-aids/rabiday-dsr-visual-aid.jpg",
+    visualAidWidth: 1672,
+    visualAidHeight: 941,
   },
   {
     slug: "rabron-d",
@@ -791,7 +878,9 @@ export const products: Product[] = [
         label: "Rabron-D Tablets",
       },
     ],
-    visualAidImage: "/visual-aids/rabron-d.jpg",
+    visualAidImage: "/visual-aids/rabron-d-visual-aid.jpg",
+    visualAidWidth: 1672,
+    visualAidHeight: 941,
   },
   {
     slug: "rabron-dsr",
@@ -807,7 +896,9 @@ export const products: Product[] = [
         label: "Rabron-DSR Sustained Release Capsules",
       },
     ],
-    visualAidImage: "/visual-aids/rabron-dsr.jpg",
+    visualAidImage: "/visual-aids/rabron-dsr-visual-aid.jpg",
+    visualAidWidth: 1672,
+    visualAidHeight: 941,
   },
   {
     slug: "ravista-m",
@@ -822,7 +913,9 @@ export const products: Product[] = [
         label: "Ravista-M Tablets",
       },
     ],
-    visualAidImage: "/visual-aids/ravista-m.jpg",
+    visualAidImage: "/visual-aids/ravista-m-visual-aid.jpg",
+    visualAidWidth: 1672,
+    visualAidHeight: 941,
   },
   {
     slug: "turpiron",
@@ -837,7 +930,9 @@ export const products: Product[] = [
         label: "Turpiron Ayurvedic Capsule",
       },
     ],
-    visualAidImage: "/visual-aids/turpiron.jpg",
+    visualAidImage: "/visual-aids/turpiron-visual-aid.jpg",
+    visualAidWidth: 1672,
+    visualAidHeight: 941,
   },
   {
     slug: "vertitop-16",
@@ -852,7 +947,9 @@ export const products: Product[] = [
         label: "Vertitop-16 Tablets",
       },
     ],
-    visualAidImage: "/visual-aids/vertitop-16.jpg",
+    visualAidImage: "/visual-aids/vertitop-16-visual-aid.jpg",
+    visualAidWidth: 1672,
+    visualAidHeight: 941,
   },
   {
     slug: "vitabank-tablets",
@@ -862,13 +959,13 @@ export const products: Product[] = [
     dosageForm: "Tablets",
     productImages: [
       {
-        src: "/product-photos/vitabank.jpg",
+        src: "/product-photos/vitabank-tablets.jpg",
         width: 3344,
         height: 1882,
         label: "Vitabank Tablets",
       },
     ],
-    visualAidImage: "/visual-aids/vitabank-tablets-2026-v2.jpg",
+    visualAidImage: "/visual-aids/vitabank-tablets-visual-aid.jpg",
     visualAidWidth: 1672,
     visualAidHeight: 941,
   },
@@ -885,7 +982,9 @@ export const products: Product[] = [
         label: "Vtrocef-250 Tablets",
       },
     ],
-    visualAidImage: "/visual-aids/vtrocef.jpg",
+    visualAidImage: "/visual-aids/vtrocef-250-visual-aid.jpg",
+    visualAidWidth: 1672,
+    visualAidHeight: 941,
   },
   {
     slug: "vtrocef-500",
@@ -900,7 +999,9 @@ export const products: Product[] = [
         label: "Vtrocef-500 Tablets",
       },
     ],
-    visualAidImage: "/visual-aids/vtrocef.jpg",
+    visualAidImage: "/visual-aids/vtrocef-500-visual-aid.jpg",
+    visualAidWidth: 1672,
+    visualAidHeight: 941,
   },
   {
     slug: "walex",
@@ -915,7 +1016,9 @@ export const products: Product[] = [
         label: "Walex Tablets",
       },
     ],
-    visualAidImage: "/visual-aids/walex.jpg",
+    visualAidImage: "/visual-aids/walex-visual-aid.jpg",
+    visualAidWidth: 1672,
+    visualAidHeight: 941,
   },
   {
     slug: "walex-p",
@@ -931,7 +1034,9 @@ export const products: Product[] = [
         label: "Walex-P Tablets",
       },
     ],
-    visualAidImage: "/visual-aids/walex-p.jpg",
+    visualAidImage: "/visual-aids/walex-p-visual-aid.jpg",
+    visualAidWidth: 1672,
+    visualAidHeight: 941,
   },
   {
     slug: "zymopan",
@@ -941,12 +1046,14 @@ export const products: Product[] = [
     dosageForm: "Syrup",
     productImages: [
       {
-        src: "/product-photos/zymopan-200ml.jpg",
+        src: "/product-photos/zymopan.jpg",
         width: 3342,
         height: 1882,
         label: "Zymopan Syrup",
       },
     ],
-    visualAidImage: "/visual-aids/zymopan.jpg",
+    visualAidImage: "/visual-aids/zymopan-visual-aid.jpg",
+    visualAidWidth: 1672,
+    visualAidHeight: 941,
   },
 ];

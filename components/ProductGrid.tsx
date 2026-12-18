@@ -1,192 +1,150 @@
 "use client";
 
-import { Check, Plus } from "lucide-react";
-import { useMemo } from "react";
-import CatalogFilters from "@/components/CatalogFilters";
+import Link from "next/link";
+import { useEffect, useMemo, useRef, type CSSProperties } from "react";
+import { ArrowRight, Check, Plus, RotateCcw, SearchX } from "lucide-react";
+import { getProductCategory, productCategories } from "@/data/productCategories";
+import { getTherapeuticArea } from "@/data/productMeta";
 import type { Product } from "@/data/products";
-import {
-  getProductCategory,
-  getProductCategoryLabel,
-  productCategories,
-  type ProductCategory,
-} from "@/data/productCategories";
-import { getTherapeuticArea, type TherapeuticArea } from "@/data/productMeta";
-import BasketFloatingButton from "@/components/BasketFloatingButton";
-import ProductCard from "@/components/ProductCard";
-import { useBasket } from "@/components/useBasket";
-import { useCatalogFilters } from "@/components/useCatalogFilters";
+import {useWebsite} from "./WebsiteSettings";
+import { useBasket } from "./useBasket";
+import { useCatalogFilters } from "./useCatalogFilters";
+import type { CatalogMode } from "./CatalogSearchBoundary";
+import CatalogFilters from "./CatalogFilters";
+import BasketFloatingButton from "./BasketFloatingButton";
+import { productSlug } from "@/data/productUrls";
+import ProductCard from "./ProductCard";
+import styles from "./Catalog.module.css";
 
-type ProductGridProps = {
-  products: Product[];
-  serializedSearchParams?: string;
-};
+type Props = { products: Product[]; current: CatalogMode; serializedSearchParams?: string };
+const normalize = (value: string) => value.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
 
-type CategorizedProduct = Product & {
-  broadCategory: ProductCategory;
-  therapeuticArea: TherapeuticArea;
-};
+export default function ProductGrid({ products, current, serializedSearchParams = "" }: Props) {
+  const {visibility:v}=useWebsite();
+  const aids = current === "presentation";
+  const filters = useCatalogFilters(serializedSearchParams);
+  const { query, selectedCategory, selectedTherapeuticArea, resetFilters } = filters;
+  const { addProduct, addProducts, removeProduct, count, hasProduct } = useBasket();
+  const start = useRef<HTMLDivElement>(null);
+  const results = useRef<HTMLDivElement>(null);
 
-type ProductSection = {
-  category: ProductCategory;
-  products: CategorizedProduct[];
-};
+  const catalogue = useMemo(()=>products.map(product => {
+    const category = product.hidden?.category?"More products":product.category ?? getProductCategory(product.dosageForm);
+    const area = product.hidden?.area?"":getTherapeuticArea(product);
+    const searchable = [product.brandName, productSlug(product.slug), product.composition, product.dosageForm, category, area].map(normalize);
+    return {product, category, area, searchable};
+  }),[products]);
+  const { groups, matches } = useMemo(()=>{
+    const text = normalize(query);
+    const matches = catalogue.filter(entry =>
+      (selectedCategory==="All" || selectedCategory===entry.category) &&
+      (selectedTherapeuticArea==="All" || selectedTherapeuticArea===entry.area) &&
+      (!text || entry.searchable.some(field=>field.includes(text)))
+    );
+    const groups = [...productCategories,"More products"].map(name=>({
+      name,
+      entries:matches.filter(entry=>entry.category===name)
+        .sort((a,b)=>a.product.brandName.localeCompare(b.product.brandName,"en",{numeric:true,sensitivity:"base"})),
+    })).filter(group=>group.entries.length>0);
+    return { groups, matches };
+  },[catalogue, query, selectedCategory, selectedTherapeuticArea]);
 
-const sortByBrandName = (items: CategorizedProduct[]) =>
-  [...items].sort((first, second) =>
-    first.brandName.localeCompare(second.brandName, undefined, {
-      sensitivity: "base",
-    }),
-  );
+  const params = new URLSearchParams();
+  if (selectedCategory !== "All") params.set("category", selectedCategory);
+  if (selectedTherapeuticArea !== "All") params.set("therapeutic", selectedTherapeuticArea);
+  if (query) params.set("q", query);
+  const search = params.toString();
+  const otherHref = (aids ? "/product-portfolio" : "/doctor-presentation") + (search ? "?" + search : "");
+  const allSelected = aids && matches.length>0 && matches.every(({product})=>hasProduct(product.slug));
 
-export default function ProductGrid({
-  products,
-  serializedSearchParams = "",
-}: ProductGridProps) {
-  const {
-    query,
-    selectedCategory,
-    selectedTherapeuticArea,
-    replaceFilter,
-    resetFilters,
-  } = useCatalogFilters(serializedSearchParams);
-  const { addProduct, addProducts, count, hasProduct, removeProduct } = useBasket();
-
-  const categorizedProducts = useMemo<CategorizedProduct[]>(
-    () =>
-      products.map((product) => ({
-        ...product,
-        broadCategory: getProductCategory(product.dosageForm),
-        therapeuticArea: getTherapeuticArea(product),
-      })),
-    [products],
-  );
-
-  const filteredProducts = useMemo<CategorizedProduct[]>(() => {
-    const search = query.trim().toLowerCase();
-    return categorizedProducts.filter((product) => {
-      const matchesCategory =
-        selectedCategory === "All" ||
-        product.broadCategory === selectedCategory;
-      const matchesTherapeuticArea =
-        selectedTherapeuticArea === "All" ||
-        product.therapeuticArea === selectedTherapeuticArea;
-      const matchesSearch =
-        !search ||
-        [
-          product.brandName,
-          product.composition,
-          product.dosageForm,
-          product.broadCategory,
-          product.therapeuticArea,
-        ]
-          .join(" ")
-          .toLowerCase()
-          .includes(search);
-
-      return matchesCategory && matchesTherapeuticArea && matchesSearch;
-    });
-  }, [
-    categorizedProducts,
-    query,
-    selectedCategory,
-    selectedTherapeuticArea,
-  ]);
-
-  const productSections = useMemo<ProductSection[]>(() => {
-    if (selectedCategory !== "All") {
-      const sortedProducts = sortByBrandName(filteredProducts);
-
-      return sortedProducts.length
-        ? [{ category: selectedCategory, products: sortedProducts }]
-        : [];
+  // Keep the first matching row in reach when filtering midway through the catalogue.
+  const previousSearch = useRef(search);
+  useEffect(()=>{
+    if(previousSearch.current === search) return;
+    previousSearch.current = search;
+    if(start.current && !location.hash && start.current.getBoundingClientRect().top < 0) {
+      start.current.scrollIntoView({block:"start",behavior:"instant"});
     }
+  },[search]);
 
-    return productCategories
-      .map((category) => ({
-        category,
-        products: sortByBrandName(
-          filteredProducts.filter(
-            (product) => product.broadCategory === category,
-          ),
-        ),
-      }))
-      .filter((section) => section.products.length > 0);
-  }, [filteredProducts, selectedCategory]);
-
-  const allVisibleSelected =
-    filteredProducts.length > 0 &&
-    filteredProducts.every((product) => hasProduct(product.slug));
+  useEffect(()=>{
+    const container = results.current;
+    if (!container || !("IntersectionObserver" in window)) return;
+    const watcher = new IntersectionObserver(entries=>{
+      for (const entry of entries) {
+        if(!entry.isIntersecting) continue;
+        const el = entry.target as HTMLElement;
+        el.dataset.in = "true";
+        watcher.unobserve(el);
+      }
+    },{rootMargin:"0px 0px 42px 0px"});
+    container.querySelectorAll<HTMLElement>("[data-reveal]").forEach(el=>{
+      if (el.dataset.in === "true" || el.dataset.in === "visible") return;
+      if (el.getBoundingClientRect().top < window.innerHeight) {
+        el.dataset.in = "visible";
+      } else {
+        el.dataset.in = "waiting";
+        watcher.observe(el);
+      }
+    });
+    return ()=>watcher.disconnect();
+  },[groups]);
 
   return (
-    <div className="space-y-8">
-      <CatalogFilters
-        idPrefix="doctor-presentation-filter"
-        query={query}
-        selectedCategory={selectedCategory}
-        selectedTherapeuticArea={selectedTherapeuticArea}
-        resultCount={filteredProducts.length}
-        totalCount={products.length}
-        onFilterChange={replaceFilter}
-        action={
-          filteredProducts.length > 0 ? (
-            <button
-              type="button"
-              onClick={() =>
-                addProducts(filteredProducts.map((product) => product.slug))
-              }
-              disabled={allVisibleSelected}
-              className="secondary-button min-h-11 w-full px-4 sm:w-auto"
-            >
-              {allVisibleSelected ? (
-                <Check className="h-4 w-4" aria-hidden="true" />
-              ) : (
-                <Plus className="h-4 w-4" aria-hidden="true" />
-              )}
-              {allVisibleSelected ? "All selected" : "Select all"}
-            </button>
-          ) : undefined
-        }
-      />
-
-      {productSections.length ? (
-        <div className="space-y-12">
-          {productSections.map((section, sectionIndex) => (
-            <section key={section.category} className="space-y-5">
-              <div className="border-b border-line pb-3">
-                <h2 className="section-heading">
-                  {getProductCategoryLabel(section.category)}
-                </h2>
-              </div>
-
-              <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
-                {section.products.map((product, productIndex) => (
-                  <ProductCard
-                    key={product.slug}
-                    product={product}
-                    isInBasket={hasProduct(product.slug)}
-                    onAddToBasket={addProduct}
-                    onRemoveFromBasket={removeProduct}
-                    priority={sectionIndex === 0 && productIndex === 0}
-                  />
-                ))}
-              </div>
-            </section>
-          ))}
-        </div>
-      ) : (
-        <div className="surface-card p-8 text-slate">
-          <p>No products found.</p>
-          <button
-            type="button"
-            onClick={resetFilters}
-            className="secondary-button mt-4 min-h-10 px-4"
-          >
-            Reset filters
-          </button>
+    <>
+      <div ref={start} className={styles.origin} />
+      <div className={styles.tools} data-selection={aids && count>0}>
+        <CatalogFilters {...filters} aids={aids} idPrefix={aids?"doctor-presentation-filter":"portfolio-filter"}
+          resultCount={matches.length} totalCount={products.length}/>
+        {aids && <BasketFloatingButton count={count}/>}
+      </div>
+      {search && matches.length>0 && (
+        <div className={styles.applied}>
+          <span>{matches.length} {matches.length===1?"result":"results"}</span>
+          <button onClick={resetFilters} type="button"><RotateCcw size={15} aria-hidden/>Reset filters</button>
         </div>
       )}
-
-      <BasketFloatingButton count={count} />
-    </div>
+      <div className={styles.results} ref={results}>
+        {groups.length>0 ? groups.map(({name,entries},sectionIndex)=>(
+          <section key={name} className={styles.section} aria-labelledby={`group-${sectionIndex}`}>
+            <div className={styles.groupHeading}>
+              <h2 id={`group-${sectionIndex}`}>{name}</h2>
+              <i aria-hidden />
+              {sectionIndex===0 && (
+                <div className={styles.shortcuts}>
+                  {aids && (
+                    <button type="button" disabled={allSelected}
+                      onClick={()=>addProducts(matches.map(({product})=>product.slug))}>
+                      {allSelected?<Check size={17} aria-hidden/>:<Plus size={17} aria-hidden/>}
+                      {allSelected ? "All selected" : "Select all"}
+                    </button>
+                  )}
+                  {(aids||v.aid)&&<Link href={otherHref} prefetch={false}>
+                    {aids?"Products":"Visual aids"}<ArrowRight size={17} aria-hidden/>
+                  </Link>}
+                </div>
+              )}
+            </div>
+            <div className={styles.grid}>
+              {entries.map(({product},index)=>(
+                <div className={styles.reveal} data-reveal="" key={product.slug}
+                  style={{"--order":index%3,"--pair":index%2} as CSSProperties}>
+                  <ProductCard product={product} aids={aids}
+                    isInBasket={aids && hasProduct(product.slug)}
+                    onAddToBasket={addProduct} onRemoveFromBasket={removeProduct}
+                    priority={sectionIndex===0 && index<3}/>
+                </div>
+              ))}
+            </div>
+          </section>
+        )) : (
+          <div className={styles.empty}>
+            <SearchX size={34} strokeWidth={1.5} aria-hidden/>
+            <h2>No matches found</h2>
+            <button type="button" onClick={resetFilters}><RotateCcw size={16} aria-hidden/>Reset filters</button>
+          </div>
+        )}
+      </div>
+    </>
   );
 }

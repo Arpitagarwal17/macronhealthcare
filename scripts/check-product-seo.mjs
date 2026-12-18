@@ -3,7 +3,7 @@
  * Audit the actual prerendered pages after `npm run build`, or a running site.
  *
  * node scripts/check-product-seo.mjs
- * node scripts/check-product-seo.mjs --base-url https://www.macronhealthcare.com --report output/product-seo-live.json
+ * node scripts/check-product-seo.mjs --mode release --report ../care-studio/audit-release.json
  *
  * This checks discoverability and faithful product information. It does not
  * predict rankings or claim eligibility for shopping/product rich results.
@@ -18,11 +18,15 @@ const options = new Map();
 for (let index = 2; index < process.argv.length; index += 2) {
   const key = process.argv[index];
   const value = process.argv[index + 1];
-  if (!["--base-url", "--report"].includes(key) || !value) {
-    throw new Error("Usage: node scripts/check-product-seo.mjs [--base-url URL] [--report PATH]");
+  if (!["--base-url", "--report", "--mode"].includes(key) || !value) {
+    throw new Error("Usage: node scripts/check-product-seo.mjs [--mode preview|release] [--base-url URL] [--report PATH]");
   }
   options.set(key, value);
 }
+const mode = options.get("--mode") || "preview";
+if (!["preview","release"].includes(mode)) throw Error("Invalid mode");
+const isRelease = mode === "release";
+const output = path.join(root, isRelease ? "release" : "out");
 const baseUrl = options.get("--base-url");
 const canonicalOrigin = (process.env.NEXT_PUBLIC_SITE_URL || "https://www.macronhealthcare.com").replace(/\/$/, "");
 const source = await readFile(path.join(root, "data/products.ts"), "utf8");
@@ -31,6 +35,10 @@ const { outputText } = ts.transpileModule(source, {
 });
 const { products } = await import(`data:text/javascript;base64,${Buffer.from(outputText).toString("base64")}`);
 
+const { outputText: urls } = ts.transpileModule(await readFile(path.join(root, "data/productUrls.ts"), "utf8"), {
+  compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
+});
+const { productSlug } = await import("data:text/javascript;base64," + Buffer.from(urls).toString("base64"));
 const failures = [];
 let assertions = 0;
 let visualAidPagesAudited = 0;
@@ -107,23 +115,25 @@ async function getPage(route) {
       headers: { "User-Agent": "Macron-SEO-Verification/1.0" },
     });
     check(response.status === 200, route, `HTTP ${response.status}; expected a direct 200 response`);
-    check(!/\b(noindex|none)\b/i.test(response.headers.get("x-robots-tag") ?? ""), route, "HTTP X-Robots-Tag blocks indexing");
+    if (isRelease) check(!/\b(noindex|none)\b/i.test(response.headers.get("x-robots-tag") ?? ""), route, "HTTP X-Robots-Tag blocks indexing");
     if (route !== "/sitemap.xml" && route !== "/robots.txt") {
       check(/text\/html/i.test(response.headers.get("content-type") ?? ""), route, "Response is not HTML");
     }
     return response.text();
   }
   const filename = route === "/" ? "index.html"
-    : /\.(xml|txt)$/.test(route) ? `${route.slice(1)}.body` : `${route.slice(1)}.html`;
-  return readFile(path.join(root, ".next/server/app", filename), "utf8");
+    : /\.(xml|txt)$/.test(route) ? route.slice(1) : `${route.slice(1)}.html`;
+  return readFile(path.join(output,filename), "utf8");
 }
 
 function auditBasics(page, route, canonical) {
   check(page.titles.length === 1, route, "Expected one document title");
   check(page.meta("description").length === 1, route, "Expected one meta description");
   check(page.canonicals.length === 1 && page.canonicals[0] === canonical, route, `Canonical must be ${canonical}`);
-  check(!page.meta("robots").concat(page.meta("googlebot")).some((content) => /\b(noindex|none)\b/i.test(content)), route, "Robots metadata blocks indexing");
-  check(!page.nodes.some((node) => hasType(node, "Product")), route, "Ineligible Product rich-result markup is present without authentic offers or reviews");
+  const rules = page.meta("robots").concat(page.meta("googlebot"));
+  check(rules.length > 0 && rules.every(rule => /\b(noindex|none)\b/i.test(rule) === !isRelease), route, "Unexpected indexing policy in " + mode);
+  check(page.meta("googlebot").some(rule => rule.includes("max-image-preview:large")), route, "Large image previews missing");
+  check(page.anchors.every(href => !href.includes("returnTo=")), route, "Unnecessary query on static product link");
   for (const node of page.nodes) {
     for (const invented of ["offers", "review", "aggregateRating", "manufacturer", "gtin", "gtin8", "gtin12", "gtin13", "gtin14"]) {
       check(!(invented in node), route, `Unverified ${invented} field is present in JSON-LD`);
@@ -132,7 +142,7 @@ function auditBasics(page, route, canonical) {
 }
 
 async function auditProduct(product) {
-  const route = `/product-portfolio/${product.slug}`;
+  const route = `/product-portfolio/${productSlug(product.slug)}`;
   const url = absolute(route);
   try {
     const page = parseHtml(await getPage(route), route);
@@ -149,11 +159,16 @@ async function auditProduct(product) {
     }
     check(page.text.includes("Macron Health Care") && /marketed by/i.test(page.text), route, "The product's marketer is not visibly identified");
 
-    const entities = page.nodes.filter((node) => hasType(node, "Thing") && node.url === url);
-    check(entities.length === 1, route, "Expected one informational Thing entity for the canonical product URL");
+    const entities = page.nodes.filter((node) => hasType(node, "Product") && node.url === url);
+    check(entities.length === 1, route, "Expected one Product entity for the canonical product URL");
     const entity = entities[0] ?? {};
     check(String(entity.name ?? "").includes(product.brandName), route, "Structured product name does not match the brand");
     check(entity.description?.includes(product.composition), route, "Structured description must preserve the full composition");
+    for (const [name,value] of [["Composition", product.composition], ["Dosage form", product.dosageForm]]) {
+      check(entity.additionalProperty?.some(prop => prop["@type"] === "PropertyValue" && prop.name === name && prop.value === value), route, "Missing or incorrect " + name);
+    }
+    check(entity.brand?.name === product.brandName && entity.category === product.dosageForm, route, "Inconsistent Product brand or dosage form");
+    check(entity["@id"] === url + "#product" && entity.mainEntityOfPage?.["@id"] === url + "#webpage", route, "Missing product reference");
     const webPage = page.nodes.find((node) => hasType(node, "WebPage") && node.url === url);
     check(Boolean(webPage), route, "Missing canonical WebPage entity");
     check(Boolean(entity["@id"]) && asArray(webPage?.mainEntity).some((item) => ref(item) === entity["@id"]), route, "WebPage is not linked to its informational product entity");
@@ -178,13 +193,36 @@ async function auditProduct(product) {
       check(page.images.some((image) => brandKey(image.alt).includes(brandKey(product.brandName))), route, "Product imagery lacks a descriptive brand alt attribute");
     }
     check(page.meta("og:url")[0] === url, route, "Open Graph URL differs from the canonical product URL");
-    check(page.anchors.some((href) => hrefPath(href) === `/doctor-presentation/${product.slug}`), route, "Missing crawlable link to the product visual aid");
-    records.push({ slug: product.slug, brandName: product.brandName, title: page.title, description, canonical: page.canonicals[0], imageCount: imageUrls.length });
+    check(page.anchors.some((href) => hrefPath(href) === `/doctor-presentation/${productSlug(product.slug)}`), route, "Missing crawlable link to the product visual aid");
+    records.push({ slug: productSlug(product.slug), image: product.productImages?.[0]?.src ?? null, visualAid: product.visualAidImage, dosageForm: product.dosageForm, composition: product.composition, brandName: product.brandName, title: page.title, description, canonical: page.canonicals[0], imageCount: imageUrls.length });
 
-    const visualRoute = `/doctor-presentation/${product.slug}`;
+    const visualRoute = `/doctor-presentation/${productSlug(product.slug)}`;
     const visualPage = parseHtml(await getPage(visualRoute), visualRoute);
     visualAidPagesAudited += 1;
     auditBasics(visualPage, visualRoute, url);
+    const slug = productSlug(product.slug);
+    const photo = product.productImages?.[0];
+    check(/^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug) && slug.replaceAll("-","").startsWith(brandKey(product.brandName)), route, "Product slug does not match brand");
+    if (photo) check(photo.src === "/product-photos/" + slug + ".jpg", route, "Product photo filename");
+    check(product.visualAidImage === "/visual-aids/" + slug + "-visual-aid.jpg", route, "Visual aid filename");
+    check(imageUrls[0] === absolute(photo?.src ?? product.visualAidImage), route, "Incorrect product image");
+    check(page.images.some(image => image.src === product.visualAidImage), route, "Visual aid missing from product page");
+    check(!visualPage.nodes.some(n => hasType(n,"Product")), visualRoute, "Duplicate product markup");
+    for (const [document,subroute,pic] of [[page,route,photo],[visualPage,visualRoute,null]]) {
+      const img = pic?.src ?? product.visualAidImage;
+      const full = absolute(img);
+      const pageEntity = document.nodes.find(n => hasType(n,"WebPage"));
+      const node = document.nodes.find(n => hasType(n,"ImageObject") && n["@id"] === ref(pageEntity?.primaryImageOfPage));
+      check(document.meta("og:url")[0] === absolute(subroute),subroute,"Incorrect og:url");
+      check(document.meta("og:image")[0] === full && document.meta("twitter:image")[0] === full, subroute, "Wrong shared image");
+      check(document.meta("og:image:alt")[0]?.includes(product.brandName) && document.meta("twitter:image:alt")[0]?.includes(product.brandName), subroute, "Missing social alt");
+      check(document.anchors.includes(img), subroute, "Missing direct media download");
+      check(document.images.some(i => i.src === img && i.alt.includes(product.brandName)), subroute, "Primary image alt or URL mismatch");
+      check(node?.contentUrl === full && node.about?.["@id"] === entity["@id"], subroute, "Inconsistent primary image data");
+      check(node?.width === (pic?.width ?? product.visualAidWidth) && node?.height === (pic?.height ?? product.visualAidHeight), subroute, "Image dimensions");
+      check(document.h1s.length === 1 && document.h1s[0].includes(product.brandName), subroute, "Incorrect H1");
+      check((document.meta("description")[0] || "").length <= 170, subroute, "Unnecessarily long description");
+    }
     check(visualPage.anchors.some((href) => hrefPath(href) === route), visualRoute, "Missing crawlable link to the canonical product page");
   } catch (error) {
     check(false, route, error.message);
@@ -214,9 +252,11 @@ for (const [route, detailPrefix] of [["/product-portfolio", "/product-portfolio/
   try {
     const page = parseHtml(await getPage(route), route);
     auditBasics(page, route, absolute(route));
-    const linked = new Set(page.anchors.map(hrefPath));
+    const linked = new Set(page.anchors);
+    const items = page.nodes.find(n => hasType(n,"ItemList"))?.itemListElement ?? [];
+    check(items.length === products.length && items.every(i => linked.has(hrefPath(i.url))),route,"Catalogue structured links must match visible items");
     for (const product of products) {
-      check(linked.has(`${detailPrefix}${product.slug}`), route, `No server-rendered link for ${product.slug}; catalogue must be discoverable without running JavaScript`);
+      check(linked.has(`${detailPrefix}${productSlug(product.slug)}`), route, `No server-rendered link for ${productSlug(product.slug)}; catalogue must be discoverable without running JavaScript`);
     }
   } catch (error) { check(false, route, error.message); }
 }
@@ -227,15 +267,23 @@ try {
   const locations = [...sitemap.matchAll(/<loc>([\s\S]*?)<\/loc>/g)].map((match) => decode(match[1]));
   check(new Set(locations).size === locations.length, "/sitemap.xml", "Duplicate sitemap URLs");
   for (const product of products) {
-    check(locations.includes(absolute(`/product-portfolio/${product.slug}`)), "/sitemap.xml", `Canonical product ${product.slug} missing from sitemap`);
-    check(!locations.includes(absolute(`/doctor-presentation/${product.slug}`)), "/sitemap.xml", `Duplicate visual-aid URL for ${product.slug} is included despite its product canonical`);
+    check(locations.includes(absolute(`/product-portfolio/${productSlug(product.slug)}`)), "/sitemap.xml", `Canonical product ${productSlug(product.slug)} missing from sitemap`);
+    check(!locations.includes(absolute(`/doctor-presentation/${productSlug(product.slug)}`)), "/sitemap.xml", `Duplicate visual-aid URL for ${productSlug(product.slug)} is included despite its product canonical`);
+  }
+  const blocks = [...sitemap.matchAll(/<url>([\s\S]*?)<\/url>/g)].map(m => m[1]);
+  for (const p of products) {
+    const url = absolute("/product-portfolio/" + productSlug(p.slug));
+    const block = blocks.find(b => b.includes("<loc>" + url + "</loc>")) || "";
+    for (const file of [p.productImages?.[0]?.src,p.visualAidImage].filter(Boolean)) {
+      check(block.includes("<image:loc>" + absolute(file) + "</image:loc>"), "/sitemap.xml", "Missing image " + file);
+    }
   }
   check(!locations.some((location) => hrefPath(location) === "/basket"), "/sitemap.xml", "Private presentation basket should not be in sitemap");
 } catch (error) { check(false, "/sitemap.xml", error.message); }
 
 try {
   const robots = await getPage("/robots.txt");
-  check(robots.includes(absolute("/sitemap.xml")), "/robots.txt", "robots.txt does not advertise the canonical sitemap");
+  check(robots.includes(absolute("/sitemap.xml")) === isRelease, "/robots.txt", "Incorrect sitemap announcement for this build");
   const groups = [];
   let group;
   let startedRules = false;
@@ -259,20 +307,21 @@ try {
   const specific = groups.filter((item) => item.agents.includes("googlebot"));
   const applicable = specific.length ? specific : groups.filter((item) => item.agents.includes("*"));
   for (const product of products) {
-    const route = `/product-portfolio/${product.slug}`;
+    const route = `/product-portfolio/${productSlug(product.slug)}`;
     const matching = applicable.flatMap((item) => item.rules).filter((rule) => {
       if (!rule.path) return false;
       const end = rule.path.endsWith("$");
       const pattern = rule.path.replace(/\$$/, "").split("*").map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join(".*");
       return new RegExp(`^${pattern}${end ? "$" : ""}`).test(route);
     }).sort((first, second) => second.path.length - first.path.length || Number(second.allow) - Number(first.allow));
-    check(!matching.length || matching[0].allow, "/robots.txt", `Googlebot is blocked from ${route}`);
+    check((!matching.length || matching[0].allow) === isRelease, "/robots.txt", `Unexpected robots rule for ${route}`);
   }
 } catch (error) { check(false, "/robots.txt", error.message); }
 
 const report = {
   checkedAt: new Date().toISOString(),
-  source: baseUrl || "Next.js production build HTML",
+  mode, source: baseUrl || path.basename(output),
+  richResult: "No offers, ratings or reviews are asserted. Google product snippet eligibility is not a passing criterion.",
   productCount: products.length,
   productPagesAudited: records.length,
   visualAidPagesAudited,

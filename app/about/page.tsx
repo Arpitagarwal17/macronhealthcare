@@ -1,69 +1,61 @@
-import type { Metadata } from "next";
-import Image from "next/image";
+import { COMPANY_SOCIAL_IMAGE } from "@/data/seo";
+import type {Metadata} from "next";
 import Link from "next/link";
-import { ArrowUpRight } from "lucide-react";
-import { company } from "@/data/company";
-import ContactBand from "@/components/ContactBand";
-import PageMotion from "@/components/PageMotion";
-import { CompanyPrinciples, QualityCommitment } from "@/components/CompanySections";
-import styles from "./about.module.css";
+import {ArrowDown, ArrowUpRight} from "lucide-react";
+import {companyInfo,content} from "@/lib/content";
+import Headline,{Title} from "@/components/story/Headline";
+import Motion from "@/components/story/Motion";
+import Principles from "@/components/story/Principles";
+import "@/components/story/care.css";
 
-const DESCRIPTION = "Meet Macron Health Care, an Indian pharmaceutical company led by Mr. RB Gupta, and explore its range of branded formulations.";
-
-export const metadata: Metadata = {
-  title: "About Us",
-  description: DESCRIPTION,
-  alternates: { canonical: "/about" },
-  openGraph: { url: "/about", title: "About Us | Macron Health Care", description: DESCRIPTION },
-};
-
-export default function AboutPage() {
-  return (
-    <PageMotion className={styles.page}>
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify({
-        "@context": "https://schema.org", "@type": "AboutPage", name: "About Macron Health Care",
-        url: `${company.websiteUrl}/about`, description: DESCRIPTION,
-        about: { "@id": `${company.websiteUrl}/#organization` },
-      }).replace(/</g, "\\u003c") }} />
-
-      <section className={styles.intro} aria-labelledby="about-heading">
-        <div className="page-shell">
-          <div className={styles.masthead}>
-            <h1 id="about-heading" className={styles.title}>About us</h1>
-            <p className={styles.introLead}>The people and principles behind our portfolio.</p>
-          </div>
-          <div className={styles.introGrid}>
-            <div className={styles.imageFrame}>
-              <Image
-                src="/images/macron-medical-dialogue-v3.webp"
-                alt="Illustrative photograph of two doctors reviewing a reference book"
-                fill
-                priority
-                sizes="(min-width: 1280px) 590px, (min-width: 768px) 48vw, calc(100vw - 40px)"
-                className={styles.partnershipImage}
-              />
-            </div>
-            <div className={styles.storyBody}>
-              <p className={styles.eyebrow}>Macron Health Care</p>
-              <h2 id="our-company-heading" className={styles.sectionTitle}>An Indian pharmaceutical company.</h2>
-              <p>Our range includes tablets, capsules, syrups, dry syrups, drops, injections and other dosage forms.</p>
-              <p>Our team focuses on dependable service and clear communication.</p>
-              <div className={styles.storyFoot}>
-                <div className={styles.director}>
-                  <span className={styles.directorName}>{company.director}</span>
-                  <span>Company Director</span>
-                </div>
-                <Link href="/product-portfolio" className={styles.textLink}>Our products <ArrowUpRight size={18} aria-hidden="true" /></Link>
-              </div>
-            </div>
-          </div>
+export async function generateMetadata(): Promise<Metadata> {
+  const {about,company}=(await content()).site;
+  return {title:"About Us", description:about.description,alternates:{canonical:"/about"},
+    openGraph:{url:"/about",title:"About Us | "+company.name,description:about.description,images:[COMPANY_SOCIAL_IMAGE]}};
+}
+export default async function AboutUs(){
+  const company=await companyInfo(), {about,principles,company:c,visibility:v}=(await content()).site;
+  return <div className="care">
+    <Motion/>
+    {v.aboutHero?<section className="pc-about-hero" aria-labelledby="company-name">
+      <picture className="pc-about-img">
+        <img src={about.image} srcSet={about.image==="/care/operations-2560.webp"?"/care/operations-1640.webp 1640w, /care/operations-2560.webp 2560w":undefined} sizes="(max-width:860px) 170vw,100vw" fetchPriority="high" alt={about.alt}/>
+      </picture>
+      <div className="mc-boundary pc-first">
+        <div className="pc-first-copy">
+          <p className="pc-kicker">About us</p>
+          <h1 id="company-name"><Headline text={about.headline}/></h1>
+          <p className="pc-lede">{about.intro}</p>
         </div>
-      </section>
-
-      <CompanyPrinciples />
-      <QualityCommitment showLink={false} />
-
-      <ContactBand />
-    </PageMotion>
-  );
+      </div>
+      {v.story&&<div className="mc-boundary pc-about-next"><a className="pc-glass pc-down" aria-label="Continue to our story" href="#story"><ArrowDown size={21}/></a></div>}
+    </section>:<h1 className="sr-only">{c.name}</h1>}
+    {v.story&&<section id="story" className="pc-history" aria-labelledby="history-name">
+      <div className="mc-boundary pc-history-copy" data-rise>
+        <div>
+          <p className="pc-kicker">Our story</p>
+          <h2 id="history-name" className="pc-display"><Title text={about.historyTitle} end={2}/></h2>
+        </div>
+        <p className="pc-body">{about.history}</p>
+      </div>
+    </section>}
+    {(v.mission||v.vision||v.values)&&<Principles config={principles}/>}
+    {(v.leadership||v.offices)&&<section className="mc-boundary pc-board pc-pad" aria-label="Company" id="leadership">
+      {v.leadership&&<div className="pc-person" data-rise>
+        {v.portrait&&<div className="pc-portrait"><img loading="lazy" src={about.portrait} width={1080} height={1350} alt={company.director}/></div>}
+        <div>
+          <p className="pc-kicker">Leadership</p>
+          <h2 id="leadership-label">{company.director}</h2><p className="pc-body">{about.role}</p>
+          <Link className="pc-textlink" href="/company-info">Company information <ArrowUpRight size={17}/></Link>
+        </div>
+      </div>}
+      {v.offices&&<div className="pc-offices" data-rise>
+        {company.addresses.map((addr,i)=><div key={addr.label}>
+          <h3>{i===0?c.city1:c.city2}</h3>
+          <p>{i===0?"Registered office":"Operational depot"}</p>
+          <address>{addr.lines.join(" ")}</address>
+        </div>)}
+      </div>}
+    </section>}
+  </div>
 }

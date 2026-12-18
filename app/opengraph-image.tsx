@@ -77,3 +77,4 @@ export default async function OpenGraphImage() {
     size,
   );
 }
+export const dynamic = "force-static";

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import BasketPageClient from "@/components/BasketPageClient";
-import { products } from "@/data/products";
+import { catalog } from "@/lib/content";
 
 export const metadata: Metadata = {
   title: "Presentation Basket",
@@ -11,7 +11,7 @@ export const metadata: Metadata = {
   },
 };
 
-export default function BasketPage() {
+export default async function BasketPage() {
   return (
     <Suspense
       fallback={
@@ -22,7 +22,7 @@ export default function BasketPage() {
         </section>
       }
     >
-      <BasketPageClient products={products} />
+      <BasketPageClient products={await catalog(true)} />
     </Suspense>
   );
 }

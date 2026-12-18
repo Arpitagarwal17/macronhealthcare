@@ -1,48 +1,25 @@
+import { CATALOGUE_SOCIAL_IMAGE } from "@/data/seo";
+import { catalogueList } from "@/lib/productSeo";
 import type { Metadata } from "next";
-import { ProductPortfolioCatalog } from "@/components/CatalogSearchBoundary";
-import { products } from "@/data/products";
-import { absoluteUrl } from "@/data/seo";
-import { getProductDisplayName } from "@/lib/productSeo";
+import Catalog from "@/components/CatalogSearchBoundary";
+import { catalog, content } from "@/lib/content";
 
-const DESCRIPTION =
-  "Explore Macron Health Care product photos, compositions and dosage forms. Download the latest product card and MRP list.";
+export async function generateMetadata(): Promise<Metadata> {
+  const {catalogue, company}=(await content()).site;
+  const title=catalogue.portfolioTitle,description=catalogue.portfolioText;
+  return {title,description,alternates:{canonical:"/product-portfolio"},
+    openGraph:{siteName:company.name,locale:"en_IN",type:"website",url:"/product-portfolio",images:[CATALOGUE_SOCIAL_IMAGE],title:title+" | "+company.name,description}};
+}
 
-export const metadata: Metadata = {
-  title: "Product Portfolio",
-  description: DESCRIPTION,
-  alternates: { canonical: "/product-portfolio" },
-  openGraph: {
-    url: "/product-portfolio",
-    title: "Product Portfolio | Macron Health Care",
-    description: DESCRIPTION,
-  },
-};
-
-export default function ProductPortfolioPage() {
-  const itemListSchema = {
-    "@context": "https://schema.org",
-    "@type": "ItemList",
-    name: "Macron Health Care Product Portfolio",
-    numberOfItems: products.length,
-    itemListElement: products.map((product, index) => ({
-      "@type": "ListItem",
-      position: index + 1,
-      url: absoluteUrl(`/product-portfolio/${product.slug}`),
-      name: getProductDisplayName(product),
-    })),
-  };
-
+export default async function ProductPortfolioPage() {
+  const products=await catalog(false);
+  const list = await catalogueList(products, false);
   return (
-    <section className="page-shell py-10 sm:py-12">
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{
-          __html: JSON.stringify(itemListSchema).replace(/</g, "\\u003c"),
-        }}
-      />
-      <div className="mx-auto max-w-[1200px]">
-        <ProductPortfolioCatalog products={products} />
-      </div>
-    </section>
+    <>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{
+        __html: JSON.stringify(list).replace(/</g, "\\u003c"),
+      }} />
+      <Catalog current="portfolio" products={products} />
+    </>
   );
 }

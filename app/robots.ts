@@ -1,28 +1,12 @@
 import type { MetadataRoute } from "next";
-import { absoluteUrl, SITE_URL } from "@/data/seo";
+import { absoluteUrl, PUBLIC_SEO } from "@/data/seo";
+
+export const dynamic = "force-static";
 
 export default function robots(): MetadataRoute.Robots {
-  const deploymentEnvironment =
-    process.env.VERCEL_ENV ?? process.env.DEPLOYMENT_ENV;
-  const isProduction = deploymentEnvironment
-    ? deploymentEnvironment === "production"
-    : process.env.NODE_ENV === "production";
-
-  if (!isProduction) {
-    return {
-      rules: {
-        userAgent: "*",
-        disallow: "/",
-      },
-    };
-  }
-
+  if (!PUBLIC_SEO) return { rules: { userAgent: "*", disallow: "/" } };
   return {
-    rules: {
-      userAgent: "*",
-      allow: "/",
-    },
+    rules: { userAgent: "*", allow: "/", disallow: ["/admin", "/api/", "/basket"] },
     sitemap: absoluteUrl("/sitemap.xml"),
-    host: SITE_URL,
   };
 }

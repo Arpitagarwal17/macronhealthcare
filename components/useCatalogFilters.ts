@@ -1,69 +1,37 @@
 "use client";
 
-import { usePathname, useRouter } from "next/navigation";
-import { useCallback } from "react";
-import {
-  productCategoryFilters,
-  type ProductCategoryFilter,
-} from "@/data/productCategories";
+import { productCategoryFilters, type ProductCategoryFilter } from "@/data/productCategories";
 import { therapeuticAreas, type TherapeuticArea } from "@/data/productMeta";
 
 export type TherapeuticFilter = "All" | TherapeuticArea;
 export type CatalogFilterKey = "category" | "therapeutic" | "q";
 
+// Changing a local filter never needs a new page load. Read the current URL for
+// each edit so rapid keystrokes and consecutive filter changes stay together.
+function updateURL(edit: (params: URLSearchParams) => void) {
+  const params = new URLSearchParams(window.location.search);
+  edit(params);
+  const search = params.toString();
+  window.history.replaceState(null, "", window.location.pathname + (search ? "?" + search : ""));
+}
+
 export function useCatalogFilters(serializedSearchParams = "") {
-  const pathname = usePathname();
-  const router = useRouter();
-  const searchParams = new URLSearchParams(serializedSearchParams);
-  const categoryParam = searchParams.get("category");
-  const therapeuticParam = searchParams.get("therapeutic");
-  const query = searchParams.get("q") ?? "";
-  const selectedCategory =
-    categoryParam &&
-    productCategoryFilters.includes(categoryParam as ProductCategoryFilter)
-      ? (categoryParam as ProductCategoryFilter)
-      : "All";
-  const selectedTherapeuticArea: TherapeuticFilter =
-    therapeuticParam &&
-    therapeuticAreas.includes(therapeuticParam as TherapeuticArea)
-      ? (therapeuticParam as TherapeuticArea)
-      : "All";
+  const search = new URLSearchParams(serializedSearchParams);
+  const category = search.get("category") as ProductCategoryFilter;
+  const area = search.get("therapeutic") as TherapeuticArea;
+  const selectedCategory = productCategoryFilters.includes(category) ? category : "All";
+  const selectedTherapeuticArea: TherapeuticFilter = therapeuticAreas.includes(area) ? area : "All";
+  const query = search.get("q") ?? "";
 
-  const replaceFilter = useCallback(
-    (key: CatalogFilterKey, value: string) => {
-      const params = new URLSearchParams(serializedSearchParams);
-
-      if (!value || value === "All") {
-        params.delete(key);
-      } else {
-        params.set(key, value);
-      }
-
-      const nextSearch = params.toString();
-      router.replace(nextSearch ? `${pathname}?${nextSearch}` : pathname, {
-        scroll: false,
-      });
-    },
-    [pathname, router, serializedSearchParams],
-  );
-
-  const resetFilters = useCallback(() => {
-    const params = new URLSearchParams(serializedSearchParams);
-    params.delete("category");
-    params.delete("therapeutic");
-    params.delete("q");
-
-    const nextSearch = params.toString();
-    router.replace(nextSearch ? `${pathname}?${nextSearch}` : pathname, {
-      scroll: false,
+  function replaceFilter(key: CatalogFilterKey, value: string) {
+    updateURL(params => {
+      if (!value || (key !== "q" && value === "All")) params.delete(key);
+      else params.set(key, value);
     });
-  }, [pathname, router, serializedSearchParams]);
+  }
+  function resetFilters() {
+    updateURL(params => ["q", "category", "therapeutic"].forEach(key => params.delete(key)));
+  }
 
-  return {
-    query,
-    selectedCategory,
-    selectedTherapeuticArea,
-    replaceFilter,
-    resetFilters,
-  };
+  return { query, selectedCategory, selectedTherapeuticArea, replaceFilter, resetFilters };
 }

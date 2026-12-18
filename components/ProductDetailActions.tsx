@@ -7,7 +7,7 @@ import {
   isNativeApp,
 } from "@/components/fileDelivery";
 import { useBasket } from "@/components/useBasket";
-import { createWhatsAppLink } from "@/data/company";
+import { useEnquiry } from "./WebsiteSettings";
 import type { Product } from "@/data/products";
 
 export default function ProductDetailActions({
@@ -21,24 +21,16 @@ export default function ProductDetailActions({
 }) {
   const { addProduct, hasProduct, removeProduct } = useBasket();
   const isInBasket = hasProduct(product.slug);
-  const enquiryLink = createWhatsAppLink(
-    `Hello Macron Health Care, I would like to enquire about ${product.brandName}.`,
-  );
+  const enquiryLink = useEnquiry(product.brandName);
   const imageSrc =
     imageKind === "product image"
       ? product.productImages?.[0]?.src
       : product.visualAidImage;
-  const imageExtension =
-    imageSrc?.match(/\.([a-z0-9]+)$/i)?.[1]?.toLowerCase() ?? "jpg";
-  const downloadName = `${product.brandName}-${product.dosageForm}`
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "");
-  const imageFileName = `${downloadName}-${imageKind.replace(/ /g, "-")}.${imageExtension}`;
+  const imageFileName = imageSrc?.split("/").pop() || `${product.slug}.jpg`;
   const downloadLabel =
     imageKind === "product image"
-      ? "Download Product Image"
-      : "Download Visual Aid Image";
+      ? "Download product image"
+      : "Download visual aid";
   const [downloadError, setDownloadError] = useState("");
   const [isDownloading, setIsDownloading] = useState(false);
 
@@ -93,10 +85,10 @@ export default function ProductDetailActions({
           ) : (
             <ShoppingBasket className="h-4 w-4" aria-hidden="true" />
           )}
-          {isInBasket ? "Remove from Basket" : "Add to Basket"}
+          {isInBasket ? "Remove from basket" : "Add to basket"}
         </button>
       ) : null}
-      {imageKind === "product image" ? (
+      {!showBasketAction && !product.hidden?.enquiry ? (
         <a
           href={enquiryLink}
           target="_blank"
@@ -105,10 +97,10 @@ export default function ProductDetailActions({
           aria-label={`Enquire about ${product.brandName} on WhatsApp`}
         >
           <MessageCircle className="h-4 w-4" aria-hidden="true" />
-          WhatsApp Enquiry
+          Enquire on WhatsApp
         </a>
       ) : null}
-      {imageSrc ? (
+      {imageSrc && !product.hidden?.download ? (
         <a
           href={imageSrc}
           download={imageFileName}

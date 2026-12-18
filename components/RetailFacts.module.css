@@ -1,0 +1,27 @@
+.compact, .detail {
+  --fact-line:#d3e3f1;
+  display:flex; flex-wrap:wrap; min-width:0;
+  gap:12px 0; padding:0; margin:0 0 18px;
+  font-family:var(--mc-type); font-variant-numeric:tabular-nums;
+}
+.compact>div,.detail>div {
+  min-width:0; flex:0 1 auto;
+  display:flex; flex-direction:column; gap:4px;
+}
+.compact>div:not(:last-child) {padding-right:clamp(10px,1vw,16px)}
+.compact>div+div {border-left:1px solid var(--fact-line);padding-left:clamp(10px,1vw,16px)}
+.compact dt,.detail dt{color:#506881;font-weight:520;font-size:12.5px;line-height:1.25}
+.compact dd,.detail dd {margin:0;color:var(--mc-deep);font-size:15px;font-weight:660;line-height:1.32;overflow-wrap:anywhere}
+.compact [data-field=mrp] dd,.detail [data-field=mrp] dd {color:var(--mc-blue)}
+.detail {margin:22px 0 0;background:#f2f8fd;border-radius:14px;padding:16px 18px;gap:14px 25px}
+.detail dt{font-size:14px}.detail dd{font-size:18px;letter-spacing:-.015em}
+.detail>div{flex-grow:1}
+@media(max-width:540px){
+  .detail {gap:12px 16px;padding:15px 14px}
+  .detail dt{font-size:13px}.detail dd{font-size:16px}
+}
+
+.compact>div[data-field=packSize],.detail>div[data-field=packSize]{flex:1 1 55px}
+.compact>div[data-field=packSize]:last-child,.detail>div[data-field=packSize]:last-child{flex-basis:auto}
+.compact>div[data-field=gst],.detail>div[data-field=gst]{flex-shrink:0}
+@media(max-width:450px){.compact dd{font-size:14px}.compact>div:not(:last-child){padding-right:8px}.compact>div+div{padding-left:8px}.detail{column-gap:12px}}

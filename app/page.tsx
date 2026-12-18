@@ -1,137 +1,61 @@
+import { content } from "@/lib/content";
+import { thumbnailUrl } from "@/data/productUrls";
+import { Title } from "@/components/story/Headline";
 import type { Metadata } from "next";
-import Image from "next/image";
+import { HOME_TITLE, HOME_DESCRIPTION } from "@/data/seo";
 import Link from "next/link";
-import { ArrowDown, ArrowRight, ArrowUpRight } from "lucide-react";
-import PageMotion from "@/components/PageMotion";
-import { QualityCommitment } from "@/components/CompanySections";
-import CompanyCore from "@/components/CompanyCore";
-import HeritageSection from "@/components/HeritageSection";
-import HomeProductCarousel from "@/components/HomeProductCarousel";
-import { company } from "@/data/company";
-import { productCategories } from "@/data/productCategories";
-import { products } from "@/data/products";
-import { HOME_DESCRIPTION, HOME_TITLE } from "@/data/seo";
-import styles from "./home.module.css";
+import {ArrowRight,ArrowUpRight} from "lucide-react";
+import Hero from "@/components/story/Hero";
+import SharedCare from "@/components/story/SharedCare";
+import Motion from "@/components/story/Motion";
+import {productCategories} from "@/data/productCategories";
+import "@/components/story/care.css";
 
-const HERO_IMAGE = "/images/macron-doctors-hero-v3.webp";
-const firstProducts = ["curix-200", "rabron-dsr", "lycron-syrup"];
-const featuredProducts = [
-  ...firstProducts.flatMap((slug) => products.filter((product) => product.slug === slug)),
-  ...products.filter((product) => !firstProducts.includes(product.slug)),
-].filter((product) => product.productImages?.length).map(({ slug, brandName, dosageForm, productImages }) => ({
-  slug, brandName, dosageForm, productImages,
-}));
-
-export const metadata: Metadata = {
-  alternates: { canonical: "/" },
-  openGraph: { url: "/", title: HOME_TITLE, description: HOME_DESCRIPTION },
-};
-
-const structuredData = {
-  "@context": "https://schema.org",
-  "@graph": [
-    {
-      "@type": "WebSite",
-      "@id": `${company.websiteUrl}/#website`,
-      url: `${company.websiteUrl}/`,
-      name: company.displayName,
-      inLanguage: "en-IN",
-      publisher: { "@id": `${company.websiteUrl}/#organization` },
-    },
-    {
-      "@type": "WebPage",
-      "@id": `${company.websiteUrl}/#webpage`,
-      url: `${company.websiteUrl}/`,
-      name: HOME_TITLE,
-      description: HOME_DESCRIPTION,
-      isPartOf: { "@id": `${company.websiteUrl}/#website` },
-      about: { "@id": `${company.websiteUrl}/#organization` },
-      primaryImageOfPage: {
-        "@type": "ImageObject",
-        url: `${company.websiteUrl}${HERO_IMAGE}`,
-      },
-    },
-  ],
-};
-
-export default function HomePage() {
-  return (
-    <PageMotion className={styles.page}>
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData).replace(/</g, "\\u003c") }}
-      />
-
-      <section className={styles.hero} aria-labelledby="home-heading">
-        <div className={styles.heroImage}>
-          <Image
-            src={HERO_IMAGE}
-            alt="Illustrative photograph of two doctors discussing information on a tablet"
-            width={1774}
-            height={887}
-            priority
-            sizes="(min-width: 1024px) 100vw, (min-width: 640px) 48vw, calc(100vw - 40px)"
-            className={styles.heroArtwork}
-          />
+export async function generateMetadata(): Promise<Metadata> {
+  const {hero}=(await content()).site;
+  return {
+    title:{absolute:hero.title}, description:hero.description, alternates:{canonical:"/"},
+    openGraph:{url:"/",title:hero.title,description:hero.description,locale:"en_IN",type:"website"},
+  };
+}
+export default async function HomePage(){
+  const {site:{home,hero,company,categories,visibility:v},products}=(await content());
+  const featured=[hero.featuredA,hero.featuredB,hero.featuredC].flatMap(slug=>{
+    const p=products.find(p=>p.slug===slug);
+    return p&&(p.productImages?.length||p.visualAidImage)?[{slug:p.slug,brand:p.brandName,src:thumbnailUrl(p,!p.productImages?.length)}]:[];
+  });
+  const models=hero.mode==="models" && ["heptamac","lycron-cap","macron-oil-60-ml"].every(id=>products.some(p=>p.slug===id&&!p.hidden?.photo&&!p.hidden?.name));
+  return <div className="care">
+    <Motion/>
+    {v.hero?<Hero config={hero} name={company.name} featured={featured} models={models}/>:<h1 className="sr-only">{company.name}</h1>}
+    {v.categories && <section className="pc-catalog pc-pad" aria-labelledby="portfolio-title" id="portfolio">
+      <div className="mc-boundary">
+        <div className="pc-section-head" data-rise>
+          <h2 id="portfolio-title" className="pc-display">{categories.heading}</h2>
+          <Link className="pc-textlink" href="/product-portfolio">{categories.link} <ArrowRight size={19}/></Link>
         </div>
-        <div className={`page-shell ${styles.heroShell}`}>
-          <div className={styles.heroCopy}>
-            <h1 id="home-heading"><span>Behind every prescription,</span><span className={styles.heroAccent}>there is a person.</span></h1>
-            <p className={styles.heroDescription}>
-              We put patients at the heart of our purpose, with respect for the doctors who care for them.
-            </p>
-            <div className={styles.heroActions}>
-              <Link href="/product-portfolio" className={styles.lightButton}>
-                Explore products <span className={styles.buttonIcon}><ArrowUpRight size={18} aria-hidden="true" /></span>
+        <nav className="pc-grid" aria-label="Product categories">
+          {productCategories.map((name,i)=>
+            <div key={name} data-rise className="pc-category" style={{transitionDelay:(i%4)*62+"ms"}}>
+              <Link prefetch={false} href={"/product-portfolio?category="+encodeURIComponent(name)}>
+                <img src={categories[("image"+i) as keyof typeof categories]} loading="lazy" alt="" width={800} height={800}/>
+                <h3>{name}</h3><ArrowUpRight size={18} aria-hidden/>
               </Link>
-              <Link href="/about" className={styles.heroTextLink}>Our story <ArrowUpRight size={17} aria-hidden="true" /></Link>
-            </div>
-          </div>
-          <a href="#our-company" className={styles.scrollLink}><span className={styles.scrollIcon}><ArrowDown size={16} aria-hidden="true" /></span>Scroll to discover</a>
-        </div>
-      </section>
-
-      <HeritageSection />
-      <CompanyCore />
-      <QualityCommitment />
-
-      <section className={styles.portfolio} aria-labelledby="portfolio-heading">
-        <div className="page-shell">
-          <div className={styles.sectionHeader} data-reveal>
-            <div>
-              <p className={styles.eyebrow}>Our formulations</p>
-              <h2 id="portfolio-heading" className={styles.heading}>Our product portfolio.</h2>
-            </div>
-            <Link href="/product-portfolio" className={styles.textLink}>View all products <ArrowUpRight size={19} aria-hidden="true" /></Link>
-          </div>
-          <HomeProductCarousel products={featuredProducts} />
-          <div className={styles.categoryBar} aria-label="Browse products by dosage form" data-reveal>
-            <p>Browse by dosage form</p>
-            <div className={styles.categoryLinks}>
-              {productCategories.map((category) => (
-                <Link key={category} href={`/product-portfolio?category=${encodeURIComponent(category)}`}>{category}<ArrowUpRight size={13} aria-hidden="true" /></Link>
-              ))}
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <section className={styles.resources} aria-labelledby="presentation-heading">
-        <div className={`page-shell ${styles.resourceGrid}`}>
-          <div data-reveal>
-            <p className={styles.eyebrow}>Product visual aids</p>
-            <h2 id="presentation-heading" className={styles.heading}>Visual Aid Portfolio.</h2>
-            <p className={styles.bodyCopy}>Explore visual aids and prepare presentations for doctor visits.</p>
-            <Link href="/doctor-presentation" className={styles.darkButton}>Visual Aid Portfolio <span className={styles.buttonIcon}><ArrowUpRight size={18} aria-hidden="true" /></span></Link>
-          </div>
-          <Link href="/doctor-presentation" className={styles.presentationCard} aria-label="Open Visual Aid Portfolio" data-reveal="1">
-            <div className={styles.presentationFrame}>
-              <Image src="/visual-aid-cover-home.webp" alt="Macron Health Care visual aid cover" fill sizes="(min-width: 1024px) 640px, 100vw" className="object-contain" />
-            </div>
-            <div className={styles.presentationCaption}><span>Product visual aids</span><span>View <ArrowRight size={17} aria-hidden="true" /></span></div>
-          </Link>
-        </div>
-      </section>
-    </PageMotion>
-  );
+            </div>)}
+        </nav>
+      </div>
+    </section>}
+    {home.showAbout && <section className="pc-brief mc-boundary pc-pad" aria-labelledby="our-work">
+      <div className="pc-photo" data-rise>
+        <img src={home.aboutImage} alt={home.aboutAlt} loading="lazy" width={1536} height={1024}/>
+      </div>
+      <div className="pc-brief-copy" data-rise>
+        <p className="pc-kicker">About us</p>
+        <h2 className="pc-display" id="our-work"><Title text={home.aboutTitle}/></h2>
+        <p className="pc-body">{home.aboutCopy}</p>
+        <Link className="pc-textlink" href="/about">{home.aboutLink} <ArrowRight size={19}/></Link>
+      </div>
+    </section>}
+    {home.showCare && <SharedCare />}
+  </div>
 }

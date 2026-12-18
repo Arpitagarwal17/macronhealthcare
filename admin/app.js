@@ -1,0 +1,887 @@
+
+'use strict';
+const $=q=>document.querySelector(q), $$=q=>[...document.querySelectorAll(q)];
+const app=$('#app'),modal=$('#confirm');
+const esc=v=>String(v??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[ch]);
+const ic=(name,n=18)=>`<svg class="icon" width="${n}" height="${n}" aria-hidden="true"><use href="/admin/icons.svg#${name}"/></svg>`;
+const clean=v=>String(v??'').toLowerCase().replace(/[^a-z0-9]+/g,'');
+const slugify=v=>String(v??'').normalize('NFKD').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,80).replace(/-+$/,'');
+const logo=()=>`<img class="logo" src="${esc(db?.site?.brand?.logo||'/care/macron-blue.svg')}" alt="Macron Health Care">`;
+const btn=(key,icon,label,cls='light',extra='')=>`<button type="button" data-do="${esc(key)}" class="btn ${cls}" ${extra}>${ic(icon)}${esc(label)}</button>`;
+const tiny=(key,icon,label,extra='')=>`<button type="button" data-do="${esc(key)}" class="tiny" aria-label="${esc(label)}" title="${esc(label)}" ${extra}>${ic(icon)}</button>`;
+const view=(href,label='View website',cls='light')=>`<a class="btn ${cls}" href="${esc(href)}" target="_blank" rel="noopener">${esc(label)}${ic('ArrowUpRight',17)}</a>`;
+const sorted=p=>p.brandName+' '+p.dosageForm;
+const options=(values,selected)=>values.map(opt=>{const [k,v]=Array.isArray(opt)?opt:[opt,opt];return `<option value="${esc(k)}" ${k===selected?'selected':''}>${esc(v)}</option>`}).join('');
+let db,route='products',busy=false,dirty=false,editing=null,sectionKey=null,sectionData,toastTimeout,stash=new Map();
+const filters={tab:'all',category:'',text:'',sort:'name',page:1};
+const size=12;
+const pages=[
+  ['products','Products','Package','/product-portfolio'],
+  ['hero','Home page','House','/'],['about','About us','Building2','/about'],
+  ['company','Contact details','Phone','/contact'],['documents','Portfolio & PDFs','Files','/product-portfolio'],
+  ['visibility','Visibility','Eye','/'],['brand','Appearance','Palette','/'],['privacy','Policies','ShieldCheck','/privacy-policy'],
+  ['history','Change history','History','/'],['team','Staff access','UsersRound','/'],['account','My account','CircleUserRound','/']
+];
+const groups={
+  documents:[['documents','PDF downloads'],['catalogue','Portfolio & Visual Aids']],
+  hero:[['hero','Hero & carousel'],['home','Home sections'],['categories','Categories']],
+  about:[['about','Story & leadership'],['principles','Mission & vision']],
+  privacy:[['privacy','Privacy policy'],['terms','Terms & conditions'],['cookies','Cookie policy']]
+};
+const pageRoot=key=>['member','invite'].includes(key)?'team':['new','edit'].includes(key)?'products':Object.keys(groups).find(k=>groups[k].some(g=>g[0]===key))||key;
+const status=p=>{
+  const name=({visible:'Visible',hidden:'Hidden',draft:'Draft',trash:'Deleted'})[p.status];
+  if(!can('publish')||p.status==='draft'||p.status==='trash')return `<span class="status ${p.status}">${name}</span>`;
+  const next=p.status==='visible'?'hidden':'visible';
+  const action=(next==='hidden'?'Hide ':'Show ')+p.brandName;
+  return `<button type="button" data-do="${next}:${esc(p.slug)}" class="status ${p.status}" aria-label="${esc(action)}" title="${esc(action)}">${name}${ic('ChevronDown',12)}</button>`;
+};
+const thumb=(p,visual)=>{const src=visual?p.visualAidImage:p.productImages?.[0]?.src;if(!src)return '';return src.startsWith('/media/')?src.replace(/\.jpg$/,'.webp'):`/catalog/${visual?'aids':'photos'}/${p.path}${visual?'-visual-aid':''}.webp`};
+const thumbImage=(p,aid=false)=>{const src=thumb(p,aid);return src?`<img loading="lazy" alt="${esc(p.brandName+(aid?' visual aid':' photo'))}" src="${esc(src)}">`:`<span class="missing">${ic('Image',21)}</span>`};
+const lookup=id=>db.products.find(p=>p.slug===id);
+function notice(message,error=false,undo=''){
+  const bar=$('#snack');clearTimeout(toastTimeout);
+  bar.className='show'+(error?' error':'');
+  bar.innerHTML=ic(error?'CircleAlert':'CircleCheck',20)+`<span>${esc(message)}</span>`+(undo?`<button data-do="restore:${esc(undo)}">Undo</button>`:'');
+  toastTimeout=setTimeout(()=>bar.className='',undo?8500:4100);
+}
+async function call(path,payload,raw){
+  const response=await fetch(basePath+'/api/'+path,{method:payload||raw?'POST':'GET',cache:'no-store',credentials:'same-origin',
+    headers:{'X-Macron-Admin':'1',...(payload?{'Content-Type':'application/json'}:{})},body:raw|| (payload?JSON.stringify(payload):undefined)});
+  const data=await response.json().catch(()=>({}));
+  if(!response.ok){const error=new Error(data.error||'The server could not complete this request.');error.status=response.status;throw error}
+  return data;
+}
+function ask(title,copy,action,destructive=false){
+  return new Promise(resolve=>{
+    modal.innerHTML=`<form method="dialog"><div class="seal ${destructive?'red':''}">${ic(destructive?'Trash2':'History',23)}</div><h2 id="question">${esc(title)}</h2><p>${esc(copy)}</p><div class="row end"><button class="btn light" value="no" autofocus>Cancel</button><button class="btn ${destructive?'danger':'primary'}" value="yes">${esc(action)}</button></div></form>`;
+    modal.setAttribute('aria-labelledby','question');
+    modal.onclose=()=>resolve(modal.returnValue==='yes');
+    modal.returnValue='no';modal.showModal();
+  });
+}
+
+const basePath='/admin';
+const owner=()=>db?.me?.role==='owner';
+const can=k=>owner()||!!db?.me?.permissions.includes(k);
+const editExisting=()=>['details','pricing','media','seo','publish'].some(can);
+const sectionRights={hero:'home',home:'home',categories:'home',about:'about',principles:'about',company:'company',documents:'documents',catalogue:'catalogue',brand:'brand',visibility:'visibility',privacy:'policies',terms:'policies',cookies:'policies'};
+function allowedPage(id){
+  if(id==='account')return true;
+  if(id==='team'||id==='invite'||id==='member'||id==='history')return owner();
+  if(id==='new')return can('create');
+  if(id==='edit')return editExisting();
+  if(id==='products')return editExisting()||can('trash')||can('create');
+  return Object.hasOwn(sectionRights,id)&&can(sectionRights[id]);
+}
+const navKey=id=>id==='documents'&&!can('documents')?'catalogue':id;
+const firstPage=()=>pages.map(([id])=>navKey(id)).find(allowedPage)||'account';
+const roleText=()=>owner()?'Super admin':'Staff';
+const userField=(value='')=>field('Username','username',value,{extra:'autocapitalize="none" spellcheck="false" autocomplete="username" minlength="3" pattern="[A-Za-z0-9][A-Za-z0-9._\\x2d]{2,39}" title="Use 3 to 40 letters, numbers, dots, underscores or hyphens." ',max:40});
+function secret(label,name='password',mode='new-password',help=''){
+  const id='credential-'+name;
+  return `<div class="field secret"><label for="${id}">${esc(label)}</label><div>
+    <input id="${id}" name="${name}" type="password" autocomplete="${mode}" ${mode==='new-password'?'minlength="15"':''} maxlength="128" required>
+    <button type="button" class="tiny" data-reveal="${id}" aria-label="Show ${esc(label.toLowerCase())}">${ic('Eye',18)}</button>
+    </div>${help?`<small>${esc(help)}</small>`:''}</div>`;
+}
+const pwTip='Use at least 15 characters. A phrase of several words works well.';
+const newPassword=()=>secret('New password','password','new-password',pwTip)+secret('Confirm new password','confirm');
+function problem(form,message){
+  const node=form.querySelector('.problem');
+  node.textContent=message;
+  if(message)node.scrollIntoView({block:'nearest'});
+}
+const errorLine='<p class="problem" role="alert"></p>';
+const submit=(label,icon='Check')=>`<button type="submit" class="btn primary">${ic(icon,18)}${esc(label)}</button>`;
+const checkMatch=v=>{if(v.confirm!==undefined&&v.password!==v.confirm)throw Error('The passwords do not match. Please try again.')};
+function bindSubmit(selector,fn,track=false){
+  const form=$(selector);
+  if(track)form.addEventListener('input',()=>dirtyState());
+  form.onsubmit=async e=>{
+    e.preventDefault();
+    if(busy)return;
+    const values=new FormData(form);
+    const btn=form.querySelector('button[type=submit]');
+    try{
+      busy=true;btn.disabled=true;
+      problem(form,'');
+      const v=Object.fromEntries(values);checkMatch(v);
+      await fn(v,values);
+    }catch(err){
+      if(err.status===401&&db)login('Your session has ended. Please sign in again.');
+      else problem(form,err.message);
+    }finally{busy=false;btn.disabled=false}
+  };
+}
+function clearPrivate(){
+  if(modal.open)modal.close('no');
+  modal.replaceChildren();
+  $('#snack').className='';$('#snack').replaceChildren();
+  document.body.classList.remove('rail-open');
+  db=null;editing=null;sectionData=null;sectionKey=null;dirty=false;clearFiles();resetFilters();
+}
+function login(message='',name='',ticket='',success=false){
+  clearPrivate();
+  const setup=!!ticket;
+  const title=setup?'Create your super admin':'Admin sign-in';
+  document.title=title+' · Macron Health Care';
+  app.innerHTML=`<div class="signin"><form id="login" method="post">${logo()}
+    <h1>${title}</h1><p>${setup?'Choose your username and password. You can add staff after you sign in.':'Sign in to manage the Macron Health Care website.'}</p>
+    ${message?`<div class="auth-note ${success?'ok':''}" role="status">${ic(success?'CircleCheck':'Info',18)}<span>${esc(message)}</span></div>`:''}
+    <div class="credential-inputs">${userField(name)}
+      ${setup?secret('Password','password','new-password',pwTip)+secret('Confirm password','confirm'):secret('Password','password','current-password')}
+    </div>${errorLine}${submit(setup?'Create account':'Sign in',setup?'UserRoundCheck':'LockKeyhole')}
+    <a href="/">View website ${ic('ArrowUpRight',16)}</a></form></div>`;
+  bindSubmit('#login',async v=>{
+    const data={username:v.username,password:v.password};
+    if(ticket){
+      await call('setup',{...data,ticket});
+      sessionStorage.removeItem('macron.setup');
+      history.replaceState(null,'',basePath);
+      login('Super admin created. Sign in with your new password.',v.username,'',true);
+      return;
+    }
+    db=await call('login',data);openAccount();
+  });
+  $('#login [name='+(name?'password':'username')+']').focus({preventScroll:true});
+}
+function openAccount(){
+  sessionStorage.removeItem('macron.setup');
+  if(!db.changeRequired){draw();return}
+  document.title='Change password · Macron Health Care';
+  app.innerHTML=`<div class="signin"><form id="temporary" method="post">${logo()}<h1>Choose a new password</h1>
+    <p>Replace your temporary password to finish signing in as <b>${esc(db.me.username)}</b>.</p>
+    <input type="hidden" name="username" value="${esc(db.me.username)}" autocomplete="username">
+    <div class="credential-inputs">${secret('Temporary password','current','current-password')}${newPassword()}</div>
+    ${errorLine}${submit('Change password and sign in','KeyRound')}<button class="signout-link" type="button" data-do="logout">Sign out</button>
+    </form></div>`;
+  bindSubmit('#temporary',updatePassword);
+}
+async function updatePassword(v){
+  db=await call('password',{current:v.current,password:v.password});
+  dirtyState(false);draw();notice('Your password has been changed.');
+}
+function profile(){
+  $('#body').innerHTML=`<div class="account-layout">
+    <section class="surface member-summary">${person(db.me,roleText())}
+      <div class="current-rights"><h2>Access</h2>
+      ${owner()?'<p>All website settings and staff accounts</p>':!db.me.permissions.length?'<p>No website permissions assigned yet.</p>':db.me.permissions.map(k=>`<p>${ic('Check',15)}${esc(db.rights[k])}</p>`).join('')}</div>
+      ${btn('logout','LogOut','Sign out','light')}
+    </section>
+    <form class="surface block" method="post" id="accountPassword"><h2>Change password</h2>
+      <input type="hidden" name="username" value="${esc(db.me.username)}" autocomplete="username">
+      <div class="credential-inputs">${secret('Current password','current','current-password')}${newPassword()}</div>
+      ${errorLine}${submit('Update password','KeyRound')}</form></div>`;
+  bindSubmit('#accountPassword',updatePassword);
+}
+document.addEventListener('click',event=>{
+  const reveal=event.target.closest('[data-reveal]');
+  if(!reveal)return;
+  const input=document.getElementById(reveal.dataset.reveal);
+  const show=input.type==='password';
+  input.type=show?'text':'password';
+  reveal.setAttribute('aria-label',(show?'Hide ':'Show ')+reveal.closest('.secret').querySelector('label').textContent.toLowerCase());
+  reveal.innerHTML=ic(show?'EyeOff':'Eye',18);
+});
+const when=t=>t?new Date(t).toLocaleString('en-IN',{day:'numeric',month:'short',year:'numeric',hour:'numeric',minute:'2-digit'}):'Never signed in';
+function person(user,subtitle){
+  return `<div class="person"><span class="avatar">${esc(user.username[0].toUpperCase())}</span><div><b>${esc(user.username)}</b><small>${esc(subtitle)}</small></div></div>`;
+}
+function teamList(){
+  const state=u=>!u.active?'Disabled':u.forceChange?'First sign-in':'Active';
+  const row=u=>`<div class="staff-row">
+    ${person(u,u.username===db.me.username?'Super admin · You':u.permissions.length===1?'1 permission':u.permissions.length+' permissions')}
+    <span class="tag ${u.active?u.forceChange?'pending':'enabled':''}">${state(u)}</span>
+    <small>${u.lastLogin?'Last sign-in · '+when(u.lastLogin):'Never signed in'}</small>
+    <a class="btn light compact" href="#member/${u.id}" aria-label="Edit ${esc(u.username)}">${ic('Pencil',15)}Edit</a>
+    </div>`;
+  $('#body').innerHTML=`<div class="team-body stack">
+    <div class="surface staff-list">
+      <div class="owner-row">${person(db.me,'Super admin · You')}<span class="tag owner-tag">${ic('ShieldCheck',16)}Full access</span></div>
+      ${db.users.length?db.users.map(row).join(''):`<div class="empty-staff"><div class="seal">${ic('UsersRound',25)}</div><h2>Give staff their own sign-in</h2>
+       <p>Choose who can edit products, update prices or manage pages.</p><a class="btn light" href="#invite">${ic('UserRoundPlus')}Add your first staff member</a></div>`}
+    </div>
+    <details class="surface advanced audit"><summary>${ic('History',19)}Recent account activity${ic('ChevronDown')}</summary>
+      ${db.accessLog.map(log=>`<div class="audit-log"><span><b>${esc(log.by)}</b> · ${esc(log.action)}</span><small>${when(log.time)}</small></div>`).join('')}
+    </details></div>`;
+}
+
+function memberForm(id){
+  const u=id?db.users.find(x=>x.id===id):null;
+  if(id&&!u){history.replaceState(null,'','#team');draw();return}
+  const list=db.groups.map((group,i)=>`<div class="permission-section">
+    <h3>${ic(i?'PanelsTopLeft':'Package',19)}${esc(group.title)}</h3>
+    ${Object.entries(group.fields).map(([k,label])=>`<label class="permission">
+      <input type="checkbox" name="permissions" value="${k}" ${u?.permissions.includes(k)?'checked':''}><span>${esc(label)}</span></label>`).join('')}
+    </div>`).join('');
+  $('#body').innerHTML=`<div class="stack team-body">
+    <form class="stack" id="staffEditor" method="post">
+      <section class="surface block">
+        <h2>Staff account</h2>
+        <div class="staff-id">${userField(u?.username)}
+        ${u?`<div><span class="tag ${u.active?'enabled':''}">${u.active?'Enabled':'Disabled'}</span></div>`:secret('Temporary password','password','new-password','At least 15 characters. They’ll change it on first sign-in.')}</div>
+      </section>
+      <section class="surface block"><div class="row spread"><h2>Permissions</h2><span id="permission-count"></span></div>
+        <p class="hint">Select the changes this person can make. Only you can manage staff or restore the whole site.</p>
+        <div class="permission-groups">${list}</div>
+        ${errorLine}<div class="row end"><a href="#team" class="btn light">Cancel</a>${submit(u?'Save changes':'Create staff account',u?'Check':'UserRoundPlus')}</div>
+      </section>
+    </form>
+    ${u?`<section class="surface block account-controls">
+      <h2>Account controls</h2>
+      <div class="row">${btn('reset-password','KeyRound','Reset password')}${u.active?btn('force-logout','LogOut','Sign out everywhere'):''}
+      ${btn('toggle-account',u.active?'UserRoundX':'UserRoundCheck',u.active?'Disable account':'Enable account')}${btn('delete-account','Trash2','Remove','subtle remove')}</div>
+      <form hidden id="resetPassword" method="post"><input type="hidden" name="username" value="${esc(u.username)}" autocomplete="username">
+        ${secret('New temporary password','password','new-password','At least 15 characters. They’ll change it on next sign-in.')}
+        ${errorLine}${submit('Set temporary password','Check')}</form>
+    </section>`:''}
+    </div>`;
+  const count=()=>$('#permission-count').textContent=$$('.permission input:checked').length+' selected';
+  $('#staffEditor').onchange=count;count();
+  const ref=u?{id:u.id,revision:u.revision}:{};
+  bindSubmit('#staffEditor',async(v,form)=>{
+    const op=u?'update':'add';
+    if(u&&!(await ask('Save changes for '+u.username+'?','This signs them out so the new permissions apply on their next sign-in.','Save changes')))return;
+    await updateTeam({op,...ref,username:v.username,permissions:form.getAll('permissions'),...(!u?{password:v.password}:{})},u?'Staff access updated.':'Account created. Share the temporary password privately.');
+  },true);
+  if(!u)return;
+  bindSubmit('#resetPassword',async v=>{
+    if(!await ask('Reset password for '+u.username+'?','This will end all their signed-in sessions.','Reset password'))return;
+    await updateTeam({op:'reset',...ref,password:v.password},'Temporary password set.');
+  });
+  $('.account-controls').addEventListener('click',async event=>{
+    const a=event.target.closest('[data-do]')?.dataset.do;
+    if(!a||busy)return;
+    if(a==='reset-password'){
+      const f=$('#resetPassword');f.hidden=!f.hidden;
+      if(!f.hidden)f.querySelector('input[type=password]')?.focus();
+      else f.reset();
+      return;
+    }
+    const [op,title,msg,label]={
+      'delete-account':['remove','Remove '+u.username+'?','This permanently removes their sign-in. Their website edits stay in place.','Remove'],
+      'toggle-account':u.active?['disable','Disable '+u.username+'?','They will be signed out and unable to sign back in.','Disable']:['enable','Enable '+u.username+'?','They can sign in with their assigned permissions.','Enable'],
+      'force-logout':['revoke','Sign out '+u.username+'?','They’ll need to enter their username and password again.','Sign out']
+    }[a];
+    if(!(await ask(title,msg+(dirty?' Unsaved permission changes will be discarded.':''),label,op==='remove')))return;
+    try{busy=true;await updateTeam({op,...ref},'Staff access updated.')}
+    catch(e){if(e.status===401)login('Please sign in again.');else notice(e.message,true)}
+    finally{busy=false}
+  });
+}
+async function updateTeam(input,message){
+  db=await call('team',input);
+  dirtyState(false);history.replaceState(null,'','#team');draw();notice(message);
+}
+function dirtyState(flag=true){
+  dirty=flag;
+  if($('#unsaved'))$('#unsaved').hidden=!flag;
+}
+async function go(hash){
+  if(busy)return;
+  if(dirty&&!(await ask('Discard unsaved changes?','Your last saved version will stay on the website.','Discard changes',true)))return;
+  history.pushState(null,'','#'+hash);draw();
+}
+function draw(){
+
+  if(!db||db.changeRequired)return;
+  const [key,slug]=location.hash.slice(1).split('/');
+  route=key||firstPage();
+  if(!allowedPage(route)||route==='member'&&!slug){
+    history.replaceState(null,'','#'+firstPage());route=firstPage();
+  }
+  let [active,title,,href]=pages.find(p=>p[0]===pageRoot(route))||pages[0];
+  if(route==='member')title='Edit staff access';
+  if(route==='invite')title='Add staff';
+  if(active==='documents'&&!can('documents'))title='Portfolio & Visual Aids';
+  if(active==='documents'&&!can('catalogue'))title='PDF downloads';
+  const editor=route==='edit'||route==='new';
+  editing=route==='edit'?lookup(slug):null;
+  if(route==='edit'&&(!editing||editing.status==='trash')){history.replaceState(null,'','#products');draw();return}
+  if(route==='terms')href='/terms-and-conditions';
+  if(route==='cookies')href='/cookie-policy';
+  if(route==='principles')href='/about#quality';
+  if(route==='principles'&&!['mission','vision','values'].some(k=>db.site.visibility[k]))href='/about';
+  if(route==='home')href=db.site.home.showAbout?'/#our-work':'/';
+  if(route==='categories')href=db.site.visibility.categories?'/#portfolio':'/';
+  if(editor)title=editing?'Edit product':'Add product';
+  sectionKey=Object.hasOwn(sectionRights,route)?route:null;
+  sectionData=sectionKey?structuredClone(db.site[sectionKey]):null;
+  dirty=false;clearFiles();if($("#snack button"))$("#snack").replaceChildren();$("#snack").className="";document.body.classList.remove('rail-open');
+
+  const nav=pages.filter(([id])=>allowedPage(navKey(id))).map(([id,label,icon],i)=>`${i===0?'<small>Manage</small>':id==='team'||id==='account'&&!owner()?'<small>Access</small>':''}
+    <a href="#${navKey(id)}" ${active===id?'aria-current="page"':''}>${ic(icon,19)}${id==='documents'&&!can('documents')?'Portfolio & Visual Aids':id==='documents'&&!can('catalogue')?'PDF downloads':label}</a>`).join('');
+  const pageView=editor?(editing?.status==='visible'?view('/product-portfolio/'+editing.path,'View product'):''):['products','team','account','history'].includes(active)?view('/'):view(href,'View page');
+  app.innerHTML=`<div id="veil" data-do="close-menu"></div><aside id="rail">
+    <div class="identity"><a href="#${firstPage()}">${logo()}</a>${tiny('close-menu','X','Close menu')}</div>
+    <nav>${nav}</nav>
+    <div class="user"><div class="avatar">${esc(db.me.username[0].toUpperCase())}</div><a href="#account"><b>${esc(db.me.username)}</b><span>${roleText()}</span></a>${tiny('logout','LogOut','Sign out')}</div>
+  </aside><main>
+    <header class="top"><div class="row">${tiny('menu','Menu','Open menu')}<span class="top-label">Website admin</span>${ic('ChevronRight',15)}<b>${esc(editor?'Products':title)}</b></div>
+      <div class="row top-actions"><span id="unsaved" hidden>Unsaved changes</span>${pageView}</div>
+    </header>
+    <div class="canvas">
+      <div class="title">${editor?`<div class="row">${tiny('products','ArrowLeft','Back to products')}<h1>${title}</h1></div>`:`<h1>${title}</h1>`}
+      ${editor||sectionKey?`<div class="row">${editor?btn('products','X','Cancel','light cancel'):''}<button id="save" form="editor" class="btn primary">${ic('Check')} ${editor&&!editing?can('publish')?'Add product':'Save draft':'Save changes'}</button></div>`:
+       route==='team'?`<a href="#invite" class="btn primary">${ic('UserRoundPlus',19)}Add staff</a>`:active==='products'&&can('create')?`<a href="#new" class="btn primary">${ic('Plus',19)}Add product</a>`:''}</div>
+      ${groups[active]?.filter(([id])=>allowedPage(id)).length>1?`<div class="tabs sections">${groups[active].filter(([id])=>allowedPage(id)).map(([id,label])=>`<a href="#${id}" ${id===route?'aria-current="page"':''}>${label}</a>`).join('')}</div>`:''}
+      <div id="body"></div></div>
+    </main>`;
+  document.title=title+' · Macron admin';
+  if(editor)productEditor();
+  else if(sectionKey)settings();
+  else if(active==='history')historyPage();
+  else if(route==='account')profile();
+  else if(route==='team')teamList();
+  else if(active==='team')memberForm(route==='member'?slug:null);
+  else catalogue();
+  window.scrollTo(0,0);
+  const form=$('#editor');
+  if(form)form.onsubmit=save;
+}
+function catalogue(){
+  $('#body').innerHTML=`<section class="surface inventory">
+    <div class="tabs" id="tabs"></div>
+    <div class="tools">
+      <label class="search">${ic('Search',19)}<input type="search" id="search" value="${esc(filters.text)}" placeholder="Search products or ingredients" aria-label="Search products or ingredients"></label>
+      <div class="row">
+        <label class="select filter">${ic('ListFilter')}<select aria-label="Category" id="filter">${options([['','All categories'],...db.categories],filters.category)}</select>${ic('ChevronDown',15)}</label>
+        <label class="select sort">${ic('ArrowDownUp',16)}<select id="sort" aria-label="Sort by">${options([['name','A to Z'],['reverse','Z to A'],['new','Recently edited']],filters.sort)}</select>${ic('ChevronDown',15)}</label>
+      </div>
+    </div>
+    <div id="results"></div></section>`;
+  $('#search').oninput=e=>{filters.text=e.target.value;filters.page=1;list()};
+  $('#filter').onchange=e=>{filters.category=e.target.value;filters.page=1;list()};
+  $('#sort').onchange=e=>{filters.sort=e.target.value;filters.page=1;list()};
+  list();
+}
+function list(){
+  const accept=(p,k)=>k==='all'?p.status!=='trash':p.status===k;
+  $('#tabs').innerHTML=[['all','All products'],['hidden','Hidden'],['draft','Drafts'],['trash','Trash']].filter(([k])=>k!=='trash'||can('trash')).map(([k,label])=>`<button data-do="tab:${k}" aria-pressed="${filters.tab===k}">${k==='trash'?ic('Trash2',15):''}${label}<span>${db.products.filter(p=>accept(p,k)).length}</span></button>`).join('');
+  const q=clean(filters.text);
+  const items=db.products.filter(p=>accept(p,filters.tab)&&(!filters.category||p.category===filters.category)&&(!q||[p.path,p.brandName,p.composition,p.dosageForm,p.category,p.area].some(t=>clean(t).includes(q))));
+  const byName=(a,b)=>sorted(a).localeCompare(sorted(b),'en',{numeric:true,sensitivity:'base'});
+  items.sort((a,b)=>filters.sort==='new'?(b.updated||'').localeCompare(a.updated||'')||byName(a,b):filters.sort==='reverse'?byName(b,a):byName(a,b));
+  const n=items.length;
+  const pages=Math.ceil(n/size);
+  filters.page=Math.max(1,Math.min(pages,filters.page));
+  const start=(filters.page-1)*size;
+  const rows=items.slice(start,start+size).map(p=>{
+    const trashed=p.status==='trash';
+    const name=esc(p.brandName);
+    const main=`<span class="preview">${thumbImage(p,!p.productImages?.length)}</span><span class="ptext"><strong>${name}</strong><span>${esc(p.dosageForm)}</span></span>`;
+    return `<div class="tr" role="row">
+      <div role="cell" class="product">${trashed||!editExisting()?`<div class="brand-row">${main}</div>`:`<a class="brand-row" href="#edit/${p.slug}" aria-label="Edit ${name}">${main}</a>`}</div>
+      <div role="cell" class="category">${esc(p.category)}</div>
+      <div role="cell" class="slide">${p.visualAidImage?`<a href="${p.status==='visible'?'/doctor-presentation/'+p.path:esc(p.visualAidImage)}" target="_blank" rel="noopener" aria-label="Open ${name} visual aid">${thumbImage(p,true)}${ic('ArrowUpRight',14)}</a>`:'<span>—</span>'}</div>
+      <div role="cell">${status(p)}</div>
+      <div role="cell" class="row end operations">${trashed?btn('restore:'+p.slug,'RotateCcw','Restore','light compact'):`
+        ${editExisting()?`<a href="#edit/${p.slug}" class="tiny" aria-label="Edit ${name} details" title="Edit product">${ic('Pencil',17)}</a>`:''}${can('trash')?tiny('trash:'+p.slug,'Trash2','Delete '+p.brandName):''}`}</div>
+    </div>`;
+  }).join('');
+  $('#results').innerHTML=n?`<div class="table" role="table" aria-label="Products"><div class="tr th" role="row"><span role="columnheader">Product</span><span role="columnheader" class="category">Category</span><span role="columnheader" class="slide">Visual aid</span><span role="columnheader">Status</span><span role="columnheader">Actions</span></div>${rows}</div>
+    <div class="pager"><span>${start+1}–${Math.min(n,start+size)} of ${n} products</span><div class="row">
+    ${tiny('prev','ChevronLeft','Previous page',filters.page===1?'disabled':'')}<b>${filters.page} / ${pages}</b>${tiny('next','ChevronRight','Next page',filters.page===pages?'disabled':'')}</div></div>`:
+    `<div class="empty">${ic(filters.tab==='trash'?'Trash2':'Package',34)}<h2>${filters.text||filters.category?'No matching products':filters.tab==='trash'?'Trash is empty':filters.tab==='draft'?'No drafts yet':'No products yet'}</h2>${filters.text||filters.category?btn('reset','X','Clear filters'):''}</div>`;
+}
+
+
+const filePreviews=new Map();
+function release(key){
+  if(filePreviews.get(key)?.startsWith('blob:'))URL.revokeObjectURL(filePreviews.get(key));
+  filePreviews.delete(key);
+}
+function clearFiles(){
+  for(const key of filePreviews.keys())release(key);
+  stash.clear();
+}
+function field(label,name,value='',params={}){
+  const {type='text',rows=0,required=true,extra='',choices,placeholder='',max=1500,hint='',wide=false}=params;
+  const attributes=`name="${esc(name)}" id="i-${esc(slugify(name))}" ${required?'required':''} ${extra} maxlength="${max}" placeholder="${esc(placeholder)}"`;
+  const control=choices?`<select ${attributes}>${options(choices,value)}</select>`:rows?`<textarea rows="${rows}" ${attributes}>${esc(value)}</textarea>`:`<input ${attributes} type="${type}" value="${esc(value)}">`;
+  return `<label class="field ${wide?'wide':''}"><span>${esc(label)}</span>${control}${hint?`<small>${esc(hint)}</small>`:''}</label>`;
+}
+function block(title,html,subtitle='',cls=''){
+  return `<section class="surface block ${cls}"><h2>${esc(title)}</h2>${subtitle?`<p class="hint">${esc(subtitle)}</p>`:''}<div class="fields">${html}</div></section>`;
+}
+function uploadBox(name,label,kind){
+  const initial=sectionKey?sectionData[name]||'':name==='photo'?editing?.productImages?.[0]?.src||'':editing?.visualAidImage||'';
+  const pdf=kind==='pdf';
+  return `<div class="media media-${kind}" data-field="${name}" data-kind="${kind}" data-src="${esc(initial)}">
+    <div class="mhead"><b>${esc(label)}</b><span>${pdf?'PDF · 32 MB':'JPG, PNG, WebP · 20 MB'}</span></div>
+    <div class="drop"></div>
+    <input type="file" id="upload-${name}" aria-label="Upload ${esc(label)}" accept="${pdf?'application/pdf':'image/png,image/jpeg,image/webp'}" hidden>
+    <div class="mfoot"></div></div>`;
+}
+function paintMedia(el){
+  const {field:name,kind,src}=el.dataset;
+  const file=stash.get(name),pdf=kind==='pdf';
+  const current=stash.has(name)?filePreviews.get(name):src;
+  const label=el.querySelector('b').textContent;
+  const nameOfFile=file?.name||src.split('/').pop().split('?')[0];
+  const content=pdf?`<span class="file">${ic('FileText',24)}${esc(nameOfFile)}</span>`:`<img src="${esc(current)}" alt="${esc(label)} preview">`;
+  el.querySelector('.drop').innerHTML=current?content:`<button class="empty-upload" data-do="pick:${name}" type="button">${ic('ImagePlus',24)}<span>Choose image</span><small>or drop it here</small></button>`;
+  el.querySelector('.mfoot').innerHTML=current?
+    btn('pick:'+name,'Upload','Replace','subtle')+
+    (sectionKey?(pdf&&!file?view(src,'Open PDF','subtle'):'')+(file?btn('undo:'+name,'RotateCcw','Undo','subtle'):''):btn('remove:'+name,'Trash2','Remove','subtle remove')):
+    (src?btn('undo:'+name,'RotateCcw','Undo removal','subtle'):'');
+}
+function chooseFile(el,file){
+  if(!file||busy)return;
+  const {field:name,kind}=el.dataset;
+  const pdf=kind==='pdf',limit=pdf?32:20;
+  if(!file.size||file.size>limit*1024*1024)return notice('Select a file up to '+limit+' MB.',true);
+  if(!(pdf?file.type==='application/pdf':/^image\/(jpeg|png|webp)$/.test(file.type)))return notice(pdf?'Choose a PDF document.':'Choose a JPG, PNG or WebP image.',true);
+  release(name);stash.set(name,file);
+  if(!pdf)filePreviews.set(name,URL.createObjectURL(file));
+  else filePreviews.set(name,'pdf');
+  dirtyState();paintMedia(el);
+}
+function bindForm(){
+  const form=$('#editor');
+  form.addEventListener('input',e=>{if(e.target.type!=='file')dirtyState()});
+  form.addEventListener('change',e=>{if(e.target.type!=='file')dirtyState()});
+  for(const el of $$('.media')){
+    paintMedia(el);
+    el.querySelector('input').onchange=e=>{chooseFile(el,e.target.files?.[0]);e.target.value=''};
+    el.ondragover=e=>{e.preventDefault();el.classList.add('over')};
+    el.ondragleave=e=>{if(!el.contains(e.relatedTarget))el.classList.remove('over')};
+    el.ondrop=e=>{e.preventDefault();el.classList.remove('over');chooseFile(el,e.dataTransfer.files[0])};
+  }
+}
+
+
+const fieldNames={
+  name:'Product name',form:'Dosage form',category:'Category grouping',area:'Therapeutic area',
+  composition:'Composition',photo:'Product photo',aid:'Visual aid',download:'Image download',
+  enquiry:'WhatsApp enquiry',marketer:'Marketed by',related:'Related products',seo:'Custom search text'
+};
+function visibilityToggle(name,label,checked){
+  return `<label class="switch visibility-toggle"><span>${esc(label)}</span>
+    <input type="checkbox" name="${esc(name)}" aria-label="Show ${esc(label)}" role="switch" ${checked?'checked':''}>
+    <i aria-hidden="true"></i></label>`;
+}
+function siteNotice(){
+  const overrides=Object.entries({...fieldNames,mrp:'MRP',packSize:'Pack size',gst:'GST'}).filter(([key])=>db.site.visibility[key]===false).map(([,label])=>label);
+  return overrides.length?`<div class="surface pricing-note"><b>Hidden across the website</b><p>${esc(overrides.join(", "))}</p>${can("visibility")?`<a href="#visibility">Review visibility ${ic("ArrowRight",15)}</a>`:""}</div>`:"";
+}
+function productVisibility(p){
+  return `<details class="surface advanced reveal-settings" ${p.hidden&&Object.values(p.hidden).some(Boolean)?'open':''}>
+    <summary>${ic('Eye',19)}Product visibility${ic('ChevronDown')}</summary>
+    <p class="hint">Switch off any detail to hide it without deleting it. Text printed on images stays as uploaded.</p>
+    <div class="visibility-list">${Object.entries(fieldNames).map(([k,title])=>visibilityToggle('public-'+k,title,!p.hidden?.[k])).join('')}</div>
+    <p class="hint">Use Hidden under Product status to take the entire product off the website.</p>
+  </details>`;
+}
+function collectVisibility(form,values){
+  const hidden={};
+  for(const k of Object.keys(fieldNames)){
+    const key='public-'+k;
+    hidden[k]=!form.elements.namedItem(key).checked;
+    values.delete(key);
+  }
+  return hidden;
+}
+
+const retailKeys=['mrp','packSize','gst'];
+function priceVisibility(key,chosen){
+  return db.site.visibility[key]===false?'Off site-wide':chosen?'Visible':'Hidden';
+}
+function retailPanel(product){
+  const details=product.retail||{};
+  const rows=retailKeys.map(key=>{
+    const isMRP=key==='mrp',isPack=key==='packSize';
+    const label=isMRP?'MRP':isPack?'Pack size':'GST';
+    const enabled=details.display?.[key]===true;
+    const type=isPack?'type="text" maxlength="60"':`type="number" inputmode="decimal" step="0.01" min="0" max="${isMRP?'99999999.99':'100'}"`;
+    const placeholder=isMRP?'Amount':isPack?'e.g. 10 × 10 tablets':'Rate';
+    return `<div class="retail-row">
+      <label for="price-${key}">${label}</label>
+      <div class="unit-input">
+        ${isMRP?'<span aria-hidden="true">₹</span>':''}
+        <input name="${key}" id="price-${key}" ${type} value="${esc(details[key])}" placeholder="${placeholder}"
+          ${isPack?'':`aria-label="${isMRP?'MRP in rupees':'GST rate in percent'}"`} ${enabled?'required':''}>
+        ${key==='gst'?'<span aria-hidden="true">%</span>':''}
+      </div>
+      <label class="switch retail-visibility">
+        <input name="show-${key}" aria-label="Show ${label} on website" role="switch" type="checkbox" ${enabled?'checked':''}>
+        <i aria-hidden="true"></i><span>${priceVisibility(key,enabled)}</span>
+      </label>
+    </div>`;
+  }).join('');
+  return `<section class="surface block retail-editor">
+    <div class="row spread"><h2>Pricing &amp; pack</h2><small>Optional</small></div>
+    <p class="hint">Switch on the details you want to show on product cards and pages.</p>
+    <div class="retail-fields">${rows}</div>
+  </section>`;
+}
+function bindRetail(form){
+  for(const key of retailKeys){
+    const field=form.elements.namedItem(key),sw=form.elements.namedItem('show-'+key);
+    sw.onchange=()=>{
+      field.required=sw.checked;
+      sw.parentNode.querySelector('span').textContent=priceVisibility(key,sw.checked);
+      if(sw.checked&&!field.value)field.focus();
+    };
+    if(key==='mrp')field.onblur=()=>{
+      if(field.value&&field.validity.valid)field.value=field.valueAsNumber.toFixed(2);
+    };
+  }
+}
+function collectRetail(form,values){
+  const retail={display:{}};
+  for(const key of retailKeys){
+    retail[key]=String(values.get(key)||'').trim();
+    retail.display[key]=form.elements.namedItem('show-'+key).checked;
+    values.delete(key);values.delete('show-'+key);
+  }
+  return retail;
+}
+
+function productEditor(){
+  const p=editing||{};
+  const forms=[...new Set(db.products.map(v=>v.dosageForm))].sort();
+  const select=(label,name,values,empty)=>field(label,name,p[name],{choices:[['',empty],...values]});
+  const fields=field('Product name','brandName',p.brandName,{placeholder:'Enter the brand name',max:90})+
+    field('Dosage form','dosageForm',p.dosageForm,{extra:'list="forms"',placeholder:'e.g. Tablet or Syrup',max:65})+
+    select('Category','category',db.categories,'Select category')+select('Therapeutic area','area',db.areas,'Select area')+
+    field('Composition','composition',p.composition,{rows:5,wide:true,max:3500,required:p.status!=='draft',placeholder:'Copy the ingredients and strengths from the approved product label.'});
+  const seo=`<details class="surface advanced"><summary>${ic('Globe',19)}Search & product link${ic('ChevronDown')}</summary>
+    <div class="fields">${field('Product link','path',p.path,{wide:true,extra:`pattern="[a-z0-9]+(?:\\x2d[a-z0-9]+)*" ${editing?'readonly':''}`,max:80,hint:editing?'The link stays the same when you edit a product.':'Generated from the product name. You can adjust it before saving.'})}
+    ${field('Search title','seoTitle',p.seoTitle,{wide:true,required:false,placeholder:'Automatic from product name and form',max:100})}
+    ${field('Search description','seoDescription',p.seoDescription,{wide:true,required:false,rows:3,placeholder:'Automatic from composition',max:220})}</div></details>`;
+  const visibility=field('Product status','status',p.status||'visible',{wide:true,choices:[['visible','Visible on website'],['hidden','Hidden from website'],['draft','Draft']]});
+
+  const showDetails=!editing||can('details'), showSeo=can('seo'), showMedia=can('media'), pub=can('publish'), pricing=can('pricing');
+  const summary=editing&&!showDetails?`<div class="surface item-caption"><div class="preview">${thumbImage(p,!p.productImages?.length)}</div><div><h2>${esc(p.brandName)}</h2><p class="hint">${esc(p.dosageForm)} · ${esc(p.category)}</p></div></div>`:'';
+  const linkField=!editing&&!showSeo?block('Product link',field('Link','path','',{wide:true,extra:'pattern="[a-z0-9]+(?:\\x2d[a-z0-9]+)*"',max:80,hint:'Generated from the product name.'})):'';
+  const secondary=pub||showMedia;
+  $('#body').innerHTML=`<form id="editor" class="editor productform ${secondary?'':'single-column'}">
+    <div class="stack">${siteNotice()}${summary}${showDetails?block('Product details',fields):''}${pricing?retailPanel(p):''}${pub?productVisibility(p):''}${showSeo?seo:linkField}<datalist id="forms">${options(forms,'')}</datalist>
+    ${editing&&can('trash')?`<div>${btn('trash:'+p.slug,'Trash2','Delete product','subtle remove')}</div>`:''}</div>
+    ${secondary?`<div class="stack">
+    ${pub?`<section class="surface block">${visibility}</section>`:''}
+    ${showMedia?block('Images',uploadBox('photo','Product photo','photo')+uploadBox('aid','Visual aid','aid'),'Add a photo, a visual aid or both. A visual aid also adds the product to Visual Aids.'):''}
+    </div>`:''}</form>`;
+  const form=$('#editor'),f=form.elements;
+  let customPath=false;
+  if(!editing){
+    f.brandName.oninput=()=>{if(!customPath)f.path.value=slugify(f.brandName.value)};
+    f.path.oninput=()=>{customPath=Boolean(f.path.value)};
+    f.path.onblur=()=>{f.path.value=slugify(f.path.value||f.brandName.value)};
+  }
+  if(showDetails){
+    const syncRequired=()=>f.composition.required=pub?f.status.value==='visible'&&f.namedItem('public-composition').checked:p.status==='visible'&&!p.hidden?.composition;
+    if(pub)f.status.onchange=f.namedItem('public-composition').onchange=syncRequired;
+    syncRequired();
+  }
+  if(pricing)bindRetail(form);
+  if(showSeo){
+    if(!showDetails&&!pricing&&!pub)$('.advanced').open=true;
+    f.path.oninvalid=()=>$('.advanced').open=true;
+  }
+  bindForm();
+}
+function settings(){
+  const v=sectionData,key=sectionKey;
+  const f=(name,label,opts={})=>field(label,name,v[name],opts);
+  const copy=(name,label,rows=3,opts={})=>f(name,label,{rows,wide:true,...opts});
+  const choice=(name,label,choices,opts={})=>f(name,label,{choices,...opts});
+  const full=(name,label,opts={})=>f(name,label,{wide:true,...opts});
+  const sw=(name,label)=>`<label class="switch wide"><span>${esc(label)}</span><input name="${name}" type="checkbox" ${v[name]?'checked':''}><i></i></label>`;
+  const img=(name,label,kind='image')=>uploadBox(name,label,kind);
+  const timing=label=>f('seconds',label,{type:'number',extra:'min="1" step="0.1" max="60"'});
+  const pic=(n,l,a)=>img(n,l)+full(a,'Image description');
+  const hero=()=>copy('headline','Headline',2)+copy('intro','Introduction',2);
+  let html='';
+  if(key==='visibility'){
+    html='<p class="hint">Choose what visitors see. Switching a section off keeps its content saved.</p>'+
+      Object.entries(db.visibilityGroups).map(([group,items],i)=>{
+        const rows=Object.entries(items).map(([name,label])=>visibilityToggle(name,label,v[name])).join('');
+        return `<details class="surface advanced reveal-settings global-settings" ${i===1?'open':''}><summary>${ic(['House','Package','Building2','Menu','Phone','PanelsTopLeft'][i],19)}${esc(group)}<small></small>${ic('ChevronDown')}</summary>
+          ${i===1?'<p class="hint">These switches apply to all products. When a switch is on, each product follows its own visibility settings.</p>':i===3?'<p class="hint">Hiding a menu link leaves the page available at its original address.</p>':''}
+          <div class="visibility-list">${rows}</div></details>`;
+      }).join('');
+  }else if(key==='hero'){
+    const featured=Object.keys(v).filter(s=>/^featured/.test(s));
+    const available=db.products.filter(p=>p.status==='visible').sort((a,b)=>a.brandName.localeCompare(b.brandName));
+    const picks=featured.map((k,i)=>choice(k,['First product','Second product','Third product'][i],[
+      ['','No product'],...available.map(p=>[p.slug,sorted(p)]),...((v[k]&&!available.find(p=>p.slug===v[k]))?[[v[k],(lookup(v[k])?.brandName||v[k])+' (hidden)']]:[])
+    ],{required:false,wide:true})).join('');
+    const originals=['heptamac','lycron-cap','macron-oil-60-ml'].every(slug=>lookup(slug)?.status==='visible');
+    html=block('Opening banner',hero()+f('cta','Button text')+choice('link','Button destination',[['/about','About us'],['/product-portfolio','All products'],['/doctor-presentation','Visual aids'],['/#portfolio','Product categories'],['/#patients-and-doctors','Patients and doctors']])+pic('image','Banner image','alt'))+
+      block('Featured brands',sw('showBrands','Show product carousel')+
+      `<div class="fields wide" id="carousel-options">${choice('mode','Display style',[['models','3D models'],['photos','Product photos']])}${timing('Banner duration in seconds')}
+      <p class="hint wide" id="models-info">${originals?'The 3D carousel uses the original Hepta-Mac, Lycron and Macron Oil models. Select Product photos to feature different products.':'One of the original 3D products is hidden. Available product photos will be used instead.'}</p>
+      <div class="fields wide" id="photo-picks">${picks}</div>
+      ${f('brandTitle','Carousel heading')+f('view','Product button text')+f('navTitle','Banner tab')+f('navBrands','Product tab')}</div>`)+
+      block('Search appearance',full('title','Page title')+copy('description','Search description'));
+  }else if(key==='home'){
+    html=block('About us preview',sw('showAbout','Show on home page')+full('aboutTitle','Heading')+copy('aboutCopy','Introduction')+full('aboutLink','Button text')+pic('aboutImage','About image','aboutAlt'))+
+      block('Patients and doctors',sw('showCare','Show on home page')+full('careTitle','Heading')+copy('careCopy','Introduction')+
+      ['One','Two','Three'].map((n,i)=>full('care'+n,'Point '+(i+1))+copy('care'+n+'Text','Description',2)).join('')+pic('careImage','Section image','careAlt'));
+  }else if(key==='categories'){
+    html=block('Product portfolio',f('heading','Heading')+f('link','Button text'))+
+      block('Category images',db.categories.map((label,i)=>img('image'+i,label)).join(''),'','paired');
+  }else if(key==='about'){
+    html=block('About us banner',hero()+pic('image','Banner image','alt'))+
+      block('Our story',full('historyTitle','Heading')+copy('history','Story',5))+
+      block('Leadership',f('director','Name')+f('role','Position')+img('portrait','Portrait')+copy('description','Description'));
+  }else if(key==='principles'){
+    html=block('About us carousel',f('title','Heading')+timing('Seconds per slide'))+['mission','vision','values'].map(n=>
+      block('Our '+n,copy(n,'Text')+pic(n+'Image','Image',n+'Alt'))).join('');
+  }else if(key==='company'){
+    html=block('Phone and email',f('phone','Phone number',{type:'tel'})+f('email','Email address',{type:'email'})+full('whatsapp','WhatsApp number',{type:'tel',hint:'Include the country code for both phone numbers.'})+sw('showWhatsApp','Show the floating WhatsApp button'))+
+      block('Company details',f('name','Company name')+f('tagline','Tagline')+f('year','Established in',{extra:'pattern="[0-9]{4}"'})+f('gstin','GSTIN'))+
+      block('Contact page',copy('intro','Introduction',2)+[1,2].map(i=>full('city'+i,'City '+i)+copy('address'+i,'Office address',3)).join(''));
+  }else if(key==='brand'){
+    html=block('Website logo',img('logo','Logo','logo'),'Use a wide logo with a transparent background.')+
+      block('Website colours',['blue','teal','footer'].map((n,i)=>f(n,['Primary blue','Accent','Footer'][i],{type:'color'})).join(''),'','paints')+
+      block('Menu and footer labels',f('home','Home')+f('about','About us')+f('products','Products')+f('visual','Visual aids')+f('company','Company heading')+f('resources','Resources heading'))+
+      block('Footer links',f('leadership','Leadership')+f('info','Company information')+f('contact','Contact')+f('privacy','Privacy policy')+f('terms','Terms and conditions')+f('cookies','Cookie policy'));
+  }else if(key==='catalogue'){
+    html=block('Product portfolio',full('portfolioTitle','Heading')+img('image','Portfolio banner')+copy('portfolioText','Search description'))+
+      block('Visual aids',full('visualTitle','Heading')+copy('visualIntro','Introduction',2)+copy('visualText','Search description')+view('/doctor-presentation','View Visual Aids','subtle'));
+  }else if(key==='documents'){
+    html=block('Product card',full('cardLabel','Link text')+img('card','Product card','pdf'))+
+      block('MRP list',full('mrpLabel','Link text')+img('mrp','MRP list','pdf'));
+  }else{
+    html=block(groups.privacy.find(g=>g[0]===key)[1],Object.keys(v).map(k=>copy(k,k,4,{max:4500,hint:v[k].includes('{email}')?'The {email} tag uses the current contact address.':v[k].includes('{cookie policy}')?'The {cookie policy} tag links to your Cookie Policy.':''})).join(''));
+  }
+  $('#body').innerHTML=`<form id="editor" class="stack settings">${html}<div class="row spread">${btn('default','RotateCcw','Restore original fields','subtle')}<button class="btn primary">${ic('Check')}Save changes</button></div></form>`;
+  bindForm();
+  if(key==='visibility'){
+    for(const group of document.querySelectorAll('.global-settings')){
+      const count=()=>{group.querySelector('summary small').textContent=group.querySelectorAll('input:checked').length+' of '+group.querySelectorAll('input').length+' on'};
+      group.onchange=count;count();
+    }
+  }
+  if(key==='hero'){
+    const fields=$('#editor').elements;
+    const show=()=>{
+      $('#carousel-options').hidden=!fields.showBrands.checked;
+      const photos=fields.mode.value==='photos';
+      $('#models-info').hidden=photos;$('#photo-picks').hidden=!photos;
+    };
+    fields.mode.onchange=fields.showBrands.onchange=show;show();
+  }
+}
+function historyPage(){
+  const date=new Intl.DateTimeFormat('en-IN',{day:'numeric',month:'short',year:'numeric',hour:'numeric',minute:'2-digit'});
+  $('#body').innerHTML=`<section class="surface revisions"><h2>Recent changes</h2><p class="hint">Restore the entire website to the moment before a change. Your current version is saved in this list.</p>
+    ${db.history.length?db.history.map(log=>`<div class="revision"><div class="seal">${ic('History',20)}</div><div><b>${esc(log.label)}</b><span>${date.format(new Date(log.time))}</span></div>${btn('revert:'+log.key,'RotateCcw','Restore','light compact')}</div>`).join(''):`<div class="empty">${ic('Clock3',35)}<h2>No changes yet</h2><p>Your edits will appear here when you save.</p></div>`}</section>`;
+}
+
+
+function resetFilters(tab='all'){
+  Object.assign(filters,{tab,text:'',category:'',page:1,sort:'name'});
+}
+function showProducts(){
+  history.replaceState(null,'','#products');draw();
+}
+function saving(value){
+  busy=value;
+  const form=$('#editor');
+  if(form)form.inert=value;
+  if($('#save')){
+    const button=$('#save');
+    button.disabled=value;
+    if(value){button.dataset.original=button.innerHTML;button.innerHTML='Saving…'}
+    else if(button.dataset.original)button.innerHTML=button.dataset.original;
+  }
+}
+async function persist(command,onSuccess){
+  if(busy)return;
+  saving(true);
+  try{
+    const data=await command();
+    db=await call('save',{version:db.version,...data});
+    if('BroadcastChannel' in window){
+      try{
+        const channel=new BroadcastChannel('macron-content');
+        channel.postMessage({version:db.version});channel.close();
+      }catch{}
+    }
+    dirtyState(false);onSuccess(data);
+  }catch(e){
+    if(e.status===401)login('Sign in again to continue.');
+    else notice(e.message,true);
+  }finally{saving(false)}
+}
+async function uploadFile(file,kind,name){
+  const url='upload?kind='+kind+'&name='+encodeURIComponent(name);
+  const chunk=3*1024*1024;
+  if(file.size<=chunk||location.hostname==='127.0.0.1'&&!document.documentElement.hasAttribute('data-cloud'))return call(url,null,file);
+  const batch=crypto.randomUUID(),count=Math.ceil(file.size/chunk);
+  let response;
+  for(let part=0;part<count;part++){
+    response=await call(url+'&batch='+batch+'&part='+part+'&count='+count,null,file.slice(part*chunk,(part+1)*chunk));
+  }
+  return response;
+}
+async function save(event){
+  event.preventDefault();
+  const form=event.currentTarget,fields=form.elements,values=new FormData(form);
+  const key=sectionKey,id=editing?.slug||'';
+  if(!key&&can('publish')&&can('media')&&fields.status.value==='visible'&&fields.namedItem('public-photo').checked&&!$$('.media').some(m=>stash.has(m.dataset.field)?stash.get(m.dataset.field):m.dataset.src)){
+    notice('Add a product photo or visual aid, or save as a draft.',true);return;
+  }
+  await persist(async()=>{
+    const value={};
+    if(key){
+      for(const [k,before] of Object.entries(sectionData)){
+        const control=fields.namedItem(k);
+        value[k]=typeof before==='boolean'?control.checked:typeof before==='number'?Number(control.value):values.get(k)??before;
+      }
+    }else{
+      if(can('publish'))value.hidden=collectVisibility(form,values);
+      else value.status=editing?.status||'draft';
+      if(can('pricing'))value.retail=collectRetail(form,values);
+      if(!can('media')){
+        value.photo=editing?.productImages?.[0]?.src||'';
+        value.aid=editing?.visualAidImage||'';
+      }
+      for(const [k,v] of values)if(typeof v==='string')value[k]=v.trim();
+      if(editing){
+        value.path=editing.path;
+        if(!can('details'))for(const k of ['brandName','dosageForm','composition','category','area'])value[k]=editing[k];
+      }
+    }
+    for(const m of $$('.media')){
+      const {field,kind,src}=m.dataset;
+      value[field]=src;
+      if(stash.has(field)){
+        const file=stash.get(field);
+        if(!file){value[field]='';continue}
+        const name=key?slugify(key+'-'+field):value.path+(field==='aid'?'-visual-aid':'');
+        const uploaded=await uploadFile(file,kind,name);
+        value[field]=uploaded.src;
+      }
+    }
+    return key?{op:'section',key,value}:{op:'product',id,value};
+  },data=>{
+    if(key){
+      const y=scrollY;draw();window.scrollTo(0,y);notice('Changes saved to the website.');
+    }else{
+      resetFilters(data.value.status==='visible'?'all':data.value.status);filters.sort='new';showProducts();
+      notice(data.value.brandName+(data.value.status==='draft'?' saved as a draft.':data.value.status==='hidden'?' saved and hidden.':id?' updated.':' added.'));
+    }
+  });
+}
+async function runAction(code,el){
+  if(busy||!db)return;
+  const [action,id]=code.split(':');
+  if(action==='menu'){document.body.classList.add('rail-open');$('#rail nav a').focus();return}
+  if(action==='close-menu'){document.body.classList.remove('rail-open');return}
+  if(action==='products')return go('products');
+  if(action==='logout'){
+    if(dirty&&!await ask('Sign out?','Unsaved edits will be lost.','Sign out',true))return;
+    await call('logout',{});clearFiles();document.body.classList.remove('rail-open');history.replaceState(null,'',basePath);login();return;
+  }
+  if(action==='tab'){resetFilters(id);catalogue();return}
+  if(action==='reset'){resetFilters(filters.tab);catalogue();return}
+  if(action==='next'||action==='prev'){
+    filters.page+=action==='next'?1:-1;list();window.scrollTo(0,0);return;
+  }
+  if(action==='pick'){$('#upload-'+id).click();return}
+  if(action==='undo'||action==='remove'){
+    release(id);
+    if(action==='remove')stash.set(id,null);
+    else stash.delete(id);
+    paintMedia(el.closest('.media'));dirtyState();return;
+  }
+  if(action==='default'){
+    if(!await ask('Restore original fields?','This section will return to its starting text and files. Review the result before saving.','Restore fields'))return;
+    clearFiles();sectionData=structuredClone(db.original[sectionKey]);settings();$('#editor').onsubmit=save;dirtyState();scrollTo(0,0);return;
+  }
+  if(action==='hidden'||action==='visible'){
+    const p=lookup(id);
+    if(!p)return;
+    const hiding=action==='hidden';
+    if(!await ask((hiding?'Hide ':'Show ')+p.brandName+'?',hiding?'The product will disappear from the portfolio and Visual Aids. You can show it again at any time.':'This product will be visible on the website.',hiding?'Hide product':'Show product'))return;
+    await persist(()=>({op:action,id}),()=>{list();notice(p.brandName+(hiding?' is now hidden.':' is now visible.'))});
+    return;
+  }
+  if(action==='trash'||action==='restore'){
+    const p=lookup(id),deleting=action==='trash';
+    if(!p)return;
+    if(deleting&&!await ask('Delete '+p.brandName+'?','This removes the product from the website and Visual Aids. You can restore it from Trash.','Move to Trash',true))return;
+    const fromEditor=!!editing;
+    await persist(()=>({op:action,id}),()=>{
+      if(fromEditor&&deleting)showProducts();
+      else if($('#results')){
+        if(!deleting){resetFilters();filters.sort='new';catalogue()}
+        else list();
+      }
+      notice(deleting?p.brandName+' moved to Trash.':p.brandName+' restored.',false,deleting?id:'');
+    });
+    return;
+  }
+  if(action==='revert'){
+    const rev=db.history.find(v=>v.key===id);
+    if(!rev||!await ask('Restore this version?',`All products, images and settings will return to the version before “${rev.label}”. You can undo this in Change history.`,'Restore version'))return;
+    await persist(()=>({op:'revert',key:id}),()=>{resetFilters();draw();notice('Previous version restored.')});
+  }
+}
+document.addEventListener('click',e=>{
+  const link=e.target.closest('a[href^="#"]');
+  if(link&&!e.metaKey&&!e.ctrlKey&&!e.shiftKey&&!e.altKey){
+    e.preventDefault();go(link.hash.slice(1));return;
+  }
+  const button=e.target.closest('[data-do]');
+  if(button)runAction(button.dataset.do,button).catch(err=>notice(err.message,true));
+});
+document.addEventListener('keydown',event=>{
+  if(event.key==='Escape'&&!modal.open)document.body.classList.remove('rail-open');
+  if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='s'&&$('#editor')&&!modal.open){
+    event.preventDefault();if(!busy)$('#editor').requestSubmit();
+  }
+});
+window.addEventListener('beforeunload',e=>{if(dirty||busy){e.preventDefault();e.returnValue=''}});
+window.addEventListener('popstate',async()=>{
+  if(!db||db.changeRequired)return;
+  if(busy||dirty&&!(await ask('Discard unsaved changes?','Your last saved version will stay on the website.','Discard changes',true))){
+    history.pushState(null,'','#'+route+(editing?'/'+editing.slug:''));return;
+  }
+  draw();
+});
+
+let checking=false;
+async function checkSession(){
+  if(!db||document.hidden||busy||checking)return;
+  const current=db.me;checking=true;
+  try{
+    const result=await call('session');
+    if(db?.me===current&&(result.id!==current.id||result.revision!==current.revision))location.reload();
+  }catch(e){
+    if(e.status===401&&db?.me===current)login('Your session has ended. Please sign in again.');
+  }finally{checking=false}
+}
+setInterval(checkSession,15000);
+document.addEventListener('visibilitychange',checkSession);
+window.addEventListener('pageshow',checkSession);
+window.addEventListener('focus',checkSession);
+(async function start(){
+  let ticket='';
+  if(/^#setup=[A-Za-z0-9_-]{43}$/.test(location.hash)){
+    ticket=location.hash.slice(7);history.replaceState(null,'',basePath);
+    sessionStorage.setItem('macron.setup',ticket);
+  }else{
+    ticket=sessionStorage.getItem('macron.setup')||'';
+    if(location.hash.startsWith('#access='))history.replaceState(null,'',basePath);
+  }
+  try{
+    db=await call('site');openAccount();
+  }catch(e){
+    if(e.status!==401){login(e.message);return}
+    if(ticket){
+      try{
+        const result=await call('setup-check',{ticket});
+        if(result.valid){login('','',ticket);return}
+      }catch{}
+      sessionStorage.removeItem('macron.setup');
+    }
+    login();
+  }
+})();

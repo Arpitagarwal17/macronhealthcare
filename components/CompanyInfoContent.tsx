@@ -10,9 +10,10 @@ import {
   UserRound,
 } from "lucide-react";
 import type { ReactElement } from "react";
-import { company } from "@/data/company";
+import { companyInfo,content } from "@/lib/content";
 
-export default function CompanyInfoContent() {
+export default async function CompanyInfoContent() {
+  const company=await companyInfo(),v=(await content()).site.visibility;
   return (
     <section className="page-shell py-10 sm:py-14">
       <div className="max-w-3xl">
@@ -20,40 +21,40 @@ export default function CompanyInfoContent() {
         <h1 className="page-heading mt-3">
           {company.displayName}
         </h1>
-        <p className="mt-4 text-lg font-semibold leading-8 text-blue">
+        {v.tagline&&<p className="mt-4 text-lg font-semibold leading-8 text-blue">
           {company.tagline}
-        </p>
+        </p>}
       </div>
 
       <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <InfoCard icon={<UserRound />} label="Company Director" value={company.director} />
-        <InfoCard icon={<CalendarDays />} label="Serving Since" value={company.servingSince} />
+        {v.leadership&&<InfoCard icon={<UserRound />} label={(await content()).site.about.role} value={company.director} />}
+        {v.year&&<InfoCard icon={<CalendarDays />} label="Serving Since" value={company.servingSince} />}
         <InfoCard icon={<BadgeCheck />} label="Commitment" value="Quality and Services" />
-        <InfoCard
+        {v.contactPhone&&<InfoCard
           icon={<Phone />}
           label="Contact Number"
           value={company.contactLinks.phone.display}
           href={company.contactLinks.phone.href}
-        />
+        />}
       </div>
 
       <div className="mt-10 grid gap-8 lg:grid-cols-2">
         <section>
           <h2 className="section-heading">Contact channels</h2>
           <div className="mt-4 grid gap-4 sm:grid-cols-2">
-            <InfoCard
+            {v.contactChat&&<InfoCard
               icon={<MessageCircle />}
               label="WhatsApp"
               value={company.contactLinks.whatsapp.display}
               href={company.contactLinks.whatsapp.href}
               external
-            />
-            <InfoCard
+            />}
+            {v.contactEmail&&<InfoCard
               icon={<Mail />}
               label="Email"
               value={company.contactLinks.email.display}
               href={company.contactLinks.email.href}
-            />
+            />}
             <InfoCard
               icon={<Globe2 />}
               label="Website"
@@ -63,7 +64,7 @@ export default function CompanyInfoContent() {
           </div>
         </section>
 
-        <section>
+        {v.registration&&<section>
           <h2 className="section-heading">Registrations</h2>
           <div className="mt-4 grid gap-4 sm:grid-cols-2">
             {company.registrations.map((item) => (
@@ -75,10 +76,10 @@ export default function CompanyInfoContent() {
               />
             ))}
           </div>
-        </section>
+        </section>}
       </div>
 
-      <section className="mt-10">
+      {v.locations&&<section className="mt-10">
         <h2 className="section-heading">Business addresses</h2>
         <div className="mt-4 grid gap-4 lg:grid-cols-2">
           {company.addresses.map((address) => (
@@ -101,7 +102,7 @@ export default function CompanyInfoContent() {
             </article>
           ))}
         </div>
-      </section>
+      </section>}
     </section>
   );
 }

@@ -22,11 +22,12 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
+  ArrowLeft,
   Download,
   FolderOpen,
   GripVertical,
   Play,
-  Save,
+  Presentation,
   Share2,
   Trash2,
 } from "lucide-react";
@@ -34,19 +35,20 @@ import type { CSSProperties } from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { exportBasketAsPdf, exportBasketAsPpt } from "@/components/exportBasket";
 import type { Product } from "@/data/products";
+import ExportNameDialog, { exportLabels, type ExportAction } from "./ExportNameDialog";
+import ui from "./Basket.module.css";
+import mast from "./CatalogHeader.module.css";
+import styles from "./ProductDetail.module.css";
 import PresentationViewer from "@/components/PresentationViewer";
 import { useBasket } from "@/components/useBasket";
 import { useSavedBaskets } from "@/components/useSavedBaskets";
 import { normalizeProductSlugs } from "@/lib/productSlugs";
-import {
-  getProductImageAlt,
-  getTherapeuticArea,
-  therapeuticAreas,
-} from "@/data/productMeta";
+import { thumbnailUrl } from "@/data/productUrls";
+import { getProductImageAlt } from "@/data/productMeta";
 
 const PRESENTATION_HISTORY_KEY = "__macronPresentationViewer";
 
-type ExportAction = "pdf-share" | "pdf-download" | "ppt";
+
 
 type BasketPageClientProps = {
   products: Product[];
@@ -67,7 +69,8 @@ export default function BasketPageClient({ products }: BasketPageClientProps) {
   const [exporting, setExporting] = useState<ExportAction | null>(null);
   const [exportError, setExportError] = useState("");
   const [exportProgress, setExportProgress] = useState("");
-  const [basketName, setBasketName] = useState("");
+  const [request, setRequest] = useState<ExportAction | null>(null);
+  const [lastExport, setLastExport] = useState<{ key: string; name: string } | null>(null);
   const [activeBasketName, setActiveBasketName] = useState("Presentation Basket");
   const [savedBasketMessage, setSavedBasketMessage] = useState("");
   const presentationHistoryActive = useRef(false);
@@ -111,25 +114,10 @@ export default function BasketPageClient({ products }: BasketPageClientProps) {
     [productBySlug, sharedItemsParam],
   );
 
-  const suggestedBasketName = useMemo(() => {
-    if (selectedProducts.length === 0) {
-      return "Doctor Visit Set";
-    }
-
-    const areaCounts = selectedProducts.reduce<Record<string, number>>(
-      (counts, product) => {
-        const area = getTherapeuticArea(product);
-        counts[area] = (counts[area] ?? 0) + 1;
-        return counts;
-      },
-      {},
-    );
-    const leadingArea = Object.entries(areaCounts).sort(
-      (first, second) => second[1] - first[1],
-    )[0]?.[0];
-
-    return leadingArea ? `${leadingArea} Set` : "Doctor Visit Set";
-  }, [selectedProducts]);
+  const selectionKey = slugs.join(",");
+  const suggestedName = lastExport?.key === selectionKey ? lastExport.name
+    : activeBasketName !== "Presentation Basket" && activeBasketName !== "Shared Basket" ? activeBasketName
+    : selectedProducts.length === 1 ? selectedProducts[0].brandName : "Macron Visual Aids";
 
   const openPresentation = useCallback(() => {
     if (presentationHistoryActive.current) {
@@ -213,6 +201,7 @@ export default function BasketPageClient({ products }: BasketPageClientProps) {
   useEffect(() => {
     if (selectedProducts.length === 0) {
       closePresentation();
+      setRequest(null);
     }
   }, [closePresentation, selectedProducts.length]);
 
@@ -229,7 +218,7 @@ export default function BasketPageClient({ products }: BasketPageClientProps) {
     )?.[0];
 
     setActiveBasketName((currentName) => {
-      const activeSavedSlugs = savedBaskets[currentName];
+      const activeSavedSlugs = Object.hasOwn(savedBaskets, currentName) ? savedBaskets[currentName] : null;
       if (activeSavedSlugs && !hasSameOrder(activeSavedSlugs)) {
         return matchingSavedBasket ?? "Presentation Basket";
       }
@@ -275,25 +264,6 @@ export default function BasketPageClient({ products }: BasketPageClientProps) {
     router.replace("/basket", { scroll: false });
   };
 
-  const handleSaveBasket = () => {
-    const name = basketName.trim() || suggestedBasketName;
-    if (!name || orderedProductSlugs.length === 0) {
-      return;
-    }
-
-    if (
-      savedBaskets[name] &&
-      !window.confirm(`Replace the saved basket “${name}”?`)
-    ) {
-      return;
-    }
-
-    saveBasket(name, orderedProductSlugs);
-    setActiveBasketName(name);
-    setBasketName("");
-    setSavedBasketMessage(`Saved “${name}”.`);
-  };
-
   const handleLoadSavedBasket = (name: string, savedSlugs: string[]) => {
     const validSlugs = savedSlugs.filter((slug) => productBySlug.has(slug));
     replaceBasket(validSlugs);
@@ -302,7 +272,10 @@ export default function BasketPageClient({ products }: BasketPageClientProps) {
   };
 
   const handleDeleteSavedBasket = (name: string) => {
-    deleteBasket(name);
+    if (!deleteBasket(name)) {
+      setSavedBasketMessage("This browser could not delete the basket. Check its storage settings.");
+      return;
+    }
     if (activeBasketName === name) {
       setActiveBasketName("Presentation Basket");
     }
@@ -314,29 +287,37 @@ export default function BasketPageClient({ products }: BasketPageClientProps) {
     setActiveBasketName("Presentation Basket");
   };
 
-  const handleExport = async (type: ExportAction) => {
-    if (selectedProducts.length === 0 || exporting) {
+  const handleExport = async (fileName: string, remember: boolean) => {
+    const type = request;
+    if (!type || selectedProducts.length === 0 || exporting) {
       return;
     }
 
+    if (remember && Object.hasOwn(savedBaskets, fileName) &&
+        savedBaskets[fileName].join(",") !== selectionKey &&
+        !window.confirm(`Replace the saved selection “${fileName}”?`)) return;
+    setRequest(null);
+    setSavedBasketMessage("");
     setExporting(type);
     setExportError("");
     setExportProgress(`Preparing 1/${selectedProducts.length + 1}…`);
 
     try {
-      if (type === "pdf-share" || type === "pdf-download") {
-        await exportBasketAsPdf(
-          selectedProducts,
-          setExportProgress,
-          activeBasketName,
-          type === "pdf-share" ? "share" : "download",
-        );
-      } else {
-        await exportBasketAsPpt(
-          selectedProducts,
-          setExportProgress,
-          activeBasketName,
-        );
+      const result = type === "ppt"
+        ? await exportBasketAsPpt(selectedProducts, setExportProgress, fileName)
+        : await exportBasketAsPdf(selectedProducts, setExportProgress, fileName,
+          type === "pdf-share" ? "share" : "download");
+      if (result === "cancelled") return;
+      setLastExport({key: selectionKey, name: fileName});
+      if (type === "pdf-share" && result === "downloaded") {
+        setSavedBasketMessage("Sharing is unavailable here. The PDF has been downloaded.");
+      }
+      if (remember) {
+        if (saveBasket(fileName, orderedProductSlugs)) {
+          setActiveBasketName(fileName);
+        } else {
+          setExportError("The file was exported. This browser could not save the selection.");
+        }
       }
     } catch (error) {
       setExportError(
@@ -351,21 +332,19 @@ export default function BasketPageClient({ products }: BasketPageClientProps) {
   };
 
   return (
-    <section className="page-shell py-10 sm:py-12">
-      <div className="mx-auto max-w-[1200px]">
-        <div className="mb-6 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-          <div className="space-y-3">
-            <p className="eyebrow">Basket</p>
-            <h1 className="page-heading">
-              Presentation Basket
-            </h1>
+    <section className={styles.page}>
+      <header className={mast.mast}>
+        <div className={mast.contours} aria-hidden />
+        <div className={`mc-boundary ${styles.banner}`}>
+          <div className={styles.row}>
+            <Link href="/doctor-presentation"><ArrowLeft size={17} aria-hidden />Visual aids</Link>
           </div>
-
-          <Link href="/doctor-presentation" className="secondary-button lg:min-w-36">
-            Back to Visual Aid Portfolio
-          </Link>
+          <div className={styles.title}>
+            <h1>Presentation <em>basket</em></h1>
+          </div>
         </div>
-
+      </header>
+      <div className={`mc-boundary ${styles.content} ${styles.basket}`}>
         {sharedItemsParam && sharedBasketSlugs.length > 0 ? (
           <section className="mb-6 rounded-3xl border border-line bg-paper p-5">
             <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
@@ -398,163 +377,37 @@ export default function BasketPageClient({ products }: BasketPageClientProps) {
           </section>
         ) : null}
 
-        <section className="surface-card mb-6 p-5">
-          <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-            <div>
-              <p className="field-label">Saved baskets</p>
-              <h2 className="mt-2 text-xl font-semibold text-ink">
-                Reuse detailing sets
-              </h2>
-              <p className="mt-1 text-sm text-slate">
-                Current set: <span className="font-bold text-blue">{activeBasketName}</span>
-              </p>
-            </div>
-            <div className="flex w-full max-w-xl flex-col gap-2 sm:flex-row">
-              <label htmlFor="basket-name" className="sr-only">
-                Saved basket name
-              </label>
-              <input
-                id="basket-name"
-                value={basketName}
-                onChange={(event) => setBasketName(event.target.value)}
-                placeholder={suggestedBasketName}
-                list="basket-name-suggestions"
-                className="min-h-11 min-w-0 flex-1 rounded-full border border-line bg-paper px-4 text-sm text-ink outline-none transition placeholder:text-slate/70 focus-visible:border-blue focus-visible:ring-4 focus-visible:ring-blue/60"
-              />
-              <datalist id="basket-name-suggestions">
-                {therapeuticAreas.map((area) => (
-                  <option key={area} value={`${area} Set`} />
-                ))}
-                <option value="Doctor Visit Set" />
-              </datalist>
-              <button
-                type="button"
-                onClick={handleSaveBasket}
-                disabled={selectedProducts.length === 0}
-                className="primary-button min-h-11 shrink-0"
-              >
-                <Save className="h-4 w-4" aria-hidden="true" />
-                Save as
-              </button>
-            </div>
-          </div>
-
-          {savedBasketsReady && Object.keys(savedBaskets).length > 0 ? (
-            <div className="mt-4 flex flex-wrap gap-2">
-              {Object.entries(savedBaskets)
-                .sort(([first], [second]) => first.localeCompare(second))
-                .map(([name, savedSlugs]) => (
-                  <div
-                    key={name}
-                    className="inline-flex items-center overflow-hidden rounded-full border border-blue/20 bg-porcelain text-sm font-bold text-blue"
-                  >
-                    <button
-                      type="button"
-                      onClick={() => handleLoadSavedBasket(name, savedSlugs)}
-                      aria-pressed={activeBasketName === name}
-                      className="inline-flex min-h-10 items-center gap-2 px-3 transition hover:bg-white focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-inset focus-visible:ring-blue/60"
-                    >
-                      <FolderOpen className="h-4 w-4" aria-hidden="true" />
-                      {name} · {savedSlugs.length}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleDeleteSavedBasket(name)}
-                      aria-label={`Delete saved basket ${name}`}
-                      className="inline-flex min-h-10 w-10 items-center justify-center border-l border-blue/15 text-slate transition hover:bg-red-50 hover:text-red-700 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-inset focus-visible:ring-red-600"
-                    >
-                      <Trash2 className="h-4 w-4" aria-hidden="true" />
-                    </button>
-                  </div>
-                ))}
-            </div>
-          ) : null}
-
-          {savedBasketMessage ? (
-            <p role="status" aria-live="polite" className="mt-3 text-sm font-semibold text-blue">
-              {savedBasketMessage}
-            </p>
-          ) : null}
-        </section>
-
+        {savedBasketMessage && <p role="status" className={ui.message}>{savedBasketMessage}</p>}
         {!isReady ? (
           <div className="surface-card p-8 text-center" role="status" aria-live="polite">
             <p className="font-semibold text-slate">Loading presentation basket…</p>
           </div>
         ) : selectedProducts.length > 0 ? (
           <>
-            <div className="surface-card mb-6 p-4 sm:p-5">
-              <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-                <p className="text-sm font-semibold text-slate">
-                  Export selected products to share with doctor.
-                </p>
-
-                <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-                  <button
-                    type="button"
-                    onClick={openPresentation}
-                    disabled={isActionDisabled}
-                    className="primary-button disabled:cursor-not-allowed disabled:opacity-45"
-                  >
-                    <Play className="h-4 w-4" aria-hidden="true" />
-                    Start Presentation
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleExport("pdf-share")}
-                    disabled={isActionDisabled}
-                    className="secondary-button"
-                  >
-                    <Share2 className="h-4 w-4" aria-hidden="true" />
-                    {exporting === "pdf-share" ? exportProgress : "Share PDF"}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleExport("pdf-download")}
-                    disabled={isActionDisabled}
-                    className="secondary-button"
-                  >
-                    <Download className="h-4 w-4" aria-hidden="true" />
-                    {exporting === "pdf-download"
-                      ? exportProgress
-                      : "Download PDF"}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleExport("ppt")}
-                    disabled={isActionDisabled}
-                    className="secondary-button"
-                  >
-                    <Download className="h-4 w-4" aria-hidden="true" />
-                    {exporting === "ppt" ? exportProgress : "Export PPT"}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleClearBasket}
-                    disabled={count === 0 || exporting !== null}
-                    className="secondary-button"
-                  >
-                    <Trash2 className="h-4 w-4" aria-hidden="true" />
-                    Clear Basket
-                  </button>
-                </div>
+            <section className={ui.toolbar} aria-label="Presentation controls">
+              <div className={ui.summary}>
+                <h2>{selectedProducts.length} {selectedProducts.length === 1 ? "slide" : "slides"} selected</h2>
+                <button type="button" onClick={handleClearBasket} disabled={!count || !!exporting}>
+                  <Trash2 size={16} aria-hidden />Clear basket
+                </button>
               </div>
-
-              {exportError ? (
-                <p role="alert" className="mt-3 text-sm font-semibold text-red-700">
-                  {exportError}
-                </p>
-              ) : null}
-              {exportProgress ? (
-                <p
-                  role="status"
-                  aria-live="polite"
-                  className="mt-3 text-sm font-semibold text-blue"
-                >
-                  {exportProgress}
-                </p>
-              ) : null}
-            </div>
+              <div className={ui.buttons}>
+                <button type="button" onClick={openPresentation} aria-label="Start presentation" disabled={isActionDisabled}>
+                  <Play size={17} aria-hidden /><span className={ui.long}>Start presentation</span><span className={ui.short} aria-hidden>Present</span>
+                </button>
+                {(["pdf-share", "pdf-download", "ppt"] as const).map(action => {
+                  const Icon = action === "pdf-share" ? Share2 : action === "ppt" ? Presentation : Download;
+                  return (
+                    <button key={action} type="button" onClick={() => setRequest(action)}
+                      disabled={isActionDisabled} aria-label={exportLabels[action]} aria-haspopup="dialog">
+                      <Icon size={17} aria-hidden />{action === "ppt" ? <><span className={ui.long}>Export PowerPoint</span><span className={ui.short} aria-hidden>Export PPT</span></> : exportLabels[action]}
+                    </button>
+                  );
+                })}
+              </div>
+              {exportError && <p role="alert" className={ui.error}>{exportError}</p>}
+              {exportProgress && <p role="status" aria-live="polite">{exportProgress}</p>}
+            </section>
 
             <DndContext
               sensors={sensors}
@@ -583,15 +436,51 @@ export default function BasketPageClient({ products }: BasketPageClientProps) {
               Your presentation basket is empty.
             </p>
             <p className="mx-auto mt-3 max-w-xl text-base leading-7 text-slate">
-              Add visual aids from the Visual Aid Portfolio to start your presentation.
+              Choose slides to create a presentation.
             </p>
             <Link href="/doctor-presentation" className="primary-button mt-5">
-              Browse Visual Aids
+              Browse visual aids
             </Link>
           </div>
         )}
+          {savedBasketsReady && Object.keys(savedBaskets).length > 0 ? (
+            <details className={ui.saved}>
+              <summary>Saved presentations ({Object.keys(savedBaskets).length})</summary>
+              <div className="mt-4 flex flex-wrap gap-2">
+              {Object.entries(savedBaskets)
+                .sort(([first], [second]) => first.localeCompare(second))
+                .map(([name, savedSlugs]) => (
+                  <div
+                    key={name}
+                    className="inline-flex items-center overflow-hidden rounded-full border border-blue/20 bg-porcelain text-sm font-bold text-blue"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => handleLoadSavedBasket(name, savedSlugs)}
+                      aria-pressed={activeBasketName === name}
+                      className="inline-flex min-h-10 items-center gap-2 px-3 transition hover:bg-white focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-inset focus-visible:ring-blue/60"
+                    >
+                      <FolderOpen className="h-4 w-4" aria-hidden="true" />
+                      {name} · {savedSlugs.length}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteSavedBasket(name)}
+                      aria-label={`Delete saved basket ${name}`}
+                      className="inline-flex min-h-10 w-10 items-center justify-center border-l border-blue/15 text-slate transition hover:bg-red-50 hover:text-red-700 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-inset focus-visible:ring-red-600"
+                    >
+                      <Trash2 className="h-4 w-4" aria-hidden="true" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </details>
+          ) : null}
       </div>
-
+      {request && (
+        <ExportNameDialog action={request} suggestion={suggestedName}
+          onConfirm={handleExport} onCancel={() => setRequest(null)} />
+      )}
       {isPresentationOpen ? (
         <PresentationViewer
           products={selectedProducts}
@@ -627,7 +516,7 @@ function SortableBasketCard({
     <article
       ref={setNodeRef}
       style={style}
-      className={`grid gap-4 rounded-3xl border bg-white p-4 shadow-soft transition-shadow sm:grid-cols-[44px_140px_minmax(0,1fr)_120px] sm:items-center ${
+      className={`${ui.slide} ${
         isDragging
           ? "border-blue/50 shadow-premium"
           : "border-line"
@@ -643,41 +532,28 @@ function SortableBasketCard({
         <GripVertical className="h-5 w-5" aria-hidden="true" />
       </button>
 
-      <div className="relative aspect-[16/9] min-w-0 overflow-hidden rounded-3xl border border-line bg-white">
+      <div className={ui.thumbnail}>
         <Image
-          src={product.visualAidImage}
+          src={thumbnailUrl(product, true)}
           alt={getProductImageAlt(product)}
           fill
-          sizes="140px"
-          className="object-contain p-2"
+          sizes="240px"
+          className="object-contain"
         />
       </div>
 
-      <div className="min-w-0 space-y-3">
-        <h2 className="break-words text-2xl font-semibold leading-tight text-ink">
-          {product.brandName}
-        </h2>
-        <div className="space-y-1">
-          <p className="field-label">Composition</p>
-          <p className="break-words text-[15px] leading-7 text-slate [overflow-wrap:anywhere]">
-            {product.composition}
-          </p>
-        </div>
-        <div className="space-y-1">
-          <p className="field-label">Dosage Form</p>
-          <span className="inline-flex max-w-full rounded-full border border-line bg-paper px-3 py-1 text-sm font-semibold leading-5 text-tealDark">
-            {product.dosageForm}
-          </span>
-        </div>
+      <div className={ui.description}>
+        <span>{product.dosageForm}</span>
+        <h2>{product.brandName}</h2>
+        <p>{product.composition}</p>
       </div>
-
       <button
         type="button"
         onClick={() => onRemove(product.slug)}
-        className="secondary-button min-h-10 px-4"
+        className={ui.remove} aria-label={`Remove ${product.brandName} ${product.dosageForm}`}
       >
         <Trash2 className="h-4 w-4" aria-hidden="true" />
-        Remove
+        <span>Remove</span>
       </button>
     </article>
   );

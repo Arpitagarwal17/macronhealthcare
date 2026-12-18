@@ -6,11 +6,14 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
+    "catalog:thumbnails": "node scripts/catalog-thumbnails.mjs",
+    "check:links": "node scripts/check-links.mjs",
     "check:seo": "node scripts/check-product-seo.mjs",
     "assets:convert-visual-aids": "node scripts/convert-visual-aids-to-jpg.mjs",
     "android:sync": "cap sync android",
     "android:apk": "npm run android:sync && cd android && gradlew.bat assembleDebug",
-    "android:aab": "npm run android:sync && cd android && gradlew.bat bundleRelease"
+    "android:aab": "npm run android:sync && cd android && gradlew.bat bundleRelease",
+    "start:local": "node admin/server.cjs"
   },
   "dependencies": {
     "@capacitor/android": "^8.5.0",
@@ -22,6 +25,7 @@
     "@dnd-kit/core": "^6.3.1",
     "@dnd-kit/sortable": "^10.0.0",
     "@dnd-kit/utilities": "^3.2.2",
+    "@vercel/blob": "^3.0.0",
     "embla-carousel-auto-scroll": "8.6.0",
     "embla-carousel-react": "8.6.0",
     "jspdf": "^4.2.1",

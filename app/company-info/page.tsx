@@ -1,3 +1,4 @@
+import { COMPANY_SOCIAL_IMAGE } from "@/data/seo";
 import type { Metadata } from "next";
 import CompanyInfoContent from "@/components/CompanyInfoContent";
 
@@ -9,6 +10,8 @@ export const metadata: Metadata = {
   description: DESCRIPTION,
   alternates: { canonical: "/company-info" },
   openGraph: {
+    siteName: "Macron Health Care", locale: "en_IN", type: "website",
+    images: [COMPANY_SOCIAL_IMAGE],
     url: "/company-info",
     title: "Company Information | Macron Health Care",
     description: DESCRIPTION,
