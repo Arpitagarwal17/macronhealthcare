@@ -63,7 +63,7 @@ export default async function DoctorPresentationDetailPage({
         }
         relatedProducts={relatedProducts}
         routeBase="/doctor-presentation"
-        backLabel="Visual aids"
+        backLabel="Visual Aids"
         showBasketAction
       />
     </>

@@ -68,7 +68,7 @@ export default async function ProductPortfolioDetailPage({
         }
         relatedProducts={relatedProducts}
         routeBase="/product-portfolio"
-        backLabel="Product portfolio"
+        backLabel="Product Portfolio"
         showBasketAction={false}
       />
     </>

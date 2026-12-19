@@ -118,7 +118,7 @@ export default function ProductGrid({ products, current, serializedSearchParams 
                     </button>
                   )}
                   {(aids||v.aid)&&<Link href={otherHref} prefetch={false}>
-                    {aids?"Products":"Visual aids"}<ArrowRight size={17} aria-hidden/>
+                    {aids?"Products":"Visual Aids"}<ArrowRight size={17} aria-hidden/>
                   </Link>}
                 </div>
               )}

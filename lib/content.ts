@@ -51,10 +51,12 @@ export const content = cache(async (): Promise<Website> => {
     data=existsSync(saved)?JSON.parse(readFileSync(saved,"utf8")):structuredClone(initial) as Website;
   }
   const s=data.site;
-  // Retain custom copy while bringing pre-existing homepage headings up to date.
+  // Retain custom copy while bringing pre-existing headings up to date.
   s.hero.headline=s.hero.headline.replace(/^(Care you\s+can )trust(?=\.?\s*$)/i,"$1Trust");
   s.hero.brandTitle=s.hero.brandTitle.replace(/^Featured brands(?=\.?\s*$)/i,"Featured Brands");
   s.categories.heading=s.categories.heading.replace(/^Product portfolio(?=\.?\s*$)/i,"Product Portfolio");
+  s.catalogue.portfolioTitle=s.catalogue.portfolioTitle.replace(/^Product portfolio\.?\s*$/i,"Product Portfolio");
+  s.catalogue.visualTitle=s.catalogue.visualTitle.replace(/^Visual aids\.?\s*$/i,"Visual Aids");
   // Older saved homepages have tabs for the former timed banner.
   if ("navTitle" in s.hero && s.hero.view === "View products") s.hero.view = initial.site.hero.view;
   const v=s.visibility={...initial.site.visibility,...s.visibility,showBrands:s.hero.showBrands,showAbout:s.home.showAbout,showCare:s.home.showCare,showWhatsApp:s.company.showWhatsApp};

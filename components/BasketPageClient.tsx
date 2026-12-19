@@ -337,7 +337,7 @@ export default function BasketPageClient({ products }: BasketPageClientProps) {
         <div className={mast.contours} aria-hidden />
         <div className={`mc-boundary ${styles.banner}`}>
           <div className={styles.row}>
-            <Link href="/doctor-presentation"><ArrowLeft size={17} aria-hidden />Visual aids</Link>
+            <Link href="/doctor-presentation"><ArrowLeft size={17} aria-hidden />Visual Aids</Link>
           </div>
           <div className={styles.title}>
             <h1>Presentation <em>basket</em></h1>
@@ -439,7 +439,7 @@ export default function BasketPageClient({ products }: BasketPageClientProps) {
               Choose slides to create a presentation.
             </p>
             <Link href="/doctor-presentation" className="primary-button mt-5">
-              Browse visual aids
+              Browse Visual Aids
             </Link>
           </div>
         )}

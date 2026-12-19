@@ -154,7 +154,7 @@ export function productBackLabel(href: string, fallbackLabel: string): string {
   const target = parseTarget(href);
   if (!target) return fallbackLabel;
   if (!target.slug) {
-    return target.routeBase === "/product-portfolio" ? "Product portfolio" : "Visual aids";
+    return target.routeBase === "/product-portfolio" ? "Product Portfolio" : "Visual Aids";
   }
   return target.routeBase === "/product-portfolio" ? "Back to product" : "Back to visual aid";
 }

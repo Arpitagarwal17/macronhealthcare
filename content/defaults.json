@@ -1574,10 +1574,10 @@
       "Clearing your data": "Items you save manually stay in your browser until you delete them. To remove all saved items and reset your privacy choice, clear this site’s data in your browser settings."
     },
     "catalogue": {
-      "portfolioTitle": "Product portfolio",
+      "portfolioTitle": "Product Portfolio",
       "portfolioText": "Explore Macron Health Care product photos, compositions and dosage forms. Download the latest product card and MRP list.",
       "image": "/care/stage0.webp",
-      "visualTitle": "Visual aids",
+      "visualTitle": "Visual Aids",
       "visualIntro": "Select slides to present or export as a PDF or PowerPoint.",
       "visualText": "Explore Macron Health Care visual aids and create a PDF or PowerPoint presentation."
     },

@@ -87,7 +87,7 @@ function trail(visual: boolean, name: string, url: string) {
     "@id": url + "#breadcrumb",
     itemListElement: [
       { "@type": "ListItem", position: 1, name: "Home", item: absoluteUrl("/") },
-      { "@type": "ListItem", position: 2, name: visual ? "Visual aids" : "Product portfolio",
+      { "@type": "ListItem", position: 2, name: visual ? "Visual Aids" : "Product Portfolio",
         item: absoluteUrl(visual ? "/doctor-presentation" : "/product-portfolio") },
       { "@type": "ListItem", position: 3, name, item: url },
     ],
