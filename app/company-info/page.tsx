@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import CompanyInfoContent from "@/components/CompanyInfoContent";
 
 const DESCRIPTION =
-  "About Macron Health Care, an Indian pharmaceutical company - company details, registrations, addresses and contact information.";
+  "Meet the director of Macron Health Care, explore our product range and find contact details for our Jaipur depot and Ahmedabad office.";
 
 export const metadata: Metadata = {
   title: "Company Information",

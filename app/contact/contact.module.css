@@ -24,7 +24,7 @@
   background:repeating-radial-gradient(ellipse,transparent 0 17px,#67b3cb55 17.2px 18px);
   mask-image:linear-gradient(224deg,black 20%,transparent 67%)
 }
-.location {margin-top:19px;position:relative}
+.location {margin-top:19px;position:relative;scroll-margin-top:18px}
 .location+.location {border-top:1px solid #c3ddeb;padding-top:22px;margin-top:22px}
 .location h3 {font-size:clamp(30px,2.5vw,40px);font-weight:595;letter-spacing:-.035em;line-height:1.15}
 .office {color:#007371;font-weight:620;font-size:16px;margin-top:7px}

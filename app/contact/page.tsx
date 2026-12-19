@@ -54,7 +54,7 @@ export default async function ContactPage() {
             const jaipur = map && city.trim().toLowerCase() === "jaipur";
             const query = jaipur ? "Macron Health Care SBBJ Officers Colony Jaipur Rajasthan" : lines.join(" ");
             const maps = "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(query);
-            return <div key={label} className={styles.location}>
+            return <div key={label} id={jaipur ? "jaipur" : undefined} className={styles.location}>
               <div className={styles.place}>
                 <h3>{headingText(city)}</h3>
                 {v.maps && map && <a href={maps} target="_blank" rel="noopener noreferrer"
