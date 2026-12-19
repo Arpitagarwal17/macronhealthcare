@@ -7,6 +7,7 @@ import type { Metadata, Viewport } from "next";
 import { preload } from "react-dom";
 import "./globals.css";
 import Header from "@/components/Header";
+import { productSlug } from "@/data/productUrls";
 import FloatingWhatsApp from "@/components/FloatingWhatsApp";
 import Footer from "@/components/Footer";
 import { CookiePrompt } from "@/components/StoragePreferences";
@@ -84,9 +85,13 @@ export default async function RootLayout({
   children: React.ReactNode;
 }>) {
   preload("/stories/figtree.woff2", {as:"font", crossOrigin:"anonymous", type:"font/woff2"});
-  const {site,version}=(await content());
+  const {site,version,products}=await content();
   const {brand,documents,visibility:v}=site;
   const company=await companyInfo();
+  const searchProducts = v.search ? products
+    .filter(p => !p.hidden?.name && p.brandName.trim())
+    .map(p => ({ name: p.brandName, form: p.dosageForm, slug: productSlug(p.slug) }))
+    .sort((a, b) => a.name.localeCompare(b.name, "en", { numeric: true, sensitivity: "base" })) : [];
   const structuredData = {
   "@context": "https://schema.org",
   "@type": "Organization",
@@ -157,7 +162,7 @@ export default async function RootLayout({
         <WebsiteSettings value={{brand,documents,company:site.company,catalogue:site.catalogue,visibility:site.visibility}}>
         <a href="#main-content" className="skip-link">Skip to content</a>
         <div className="flex min-h-screen flex-col">
-          <Header />
+          <Header products={searchProducts} />
           <main id="main-content" tabIndex={-1} className="flex-1">{children}</main>
           <Footer />
           <FloatingWhatsApp />

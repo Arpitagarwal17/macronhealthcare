@@ -33,7 +33,7 @@ body:has(.care){background:white}
 .mc-icon span:not(.search-words){position:absolute;top:-3px;right:-3px;border-radius:20px;padding:1px 6px;background:var(--mc-teal);color:white;font-size:11px}
 .mc-menu{display:none}
 /* Search expands within the same header row, including on narrow screens. */
-.mc-headbar[data-search=true] .mc-tools{justify-content:flex-end;gap:9px;min-width:0;margin:0}
+.mc-headbar[data-search=true] .mc-tools{position:relative;justify-content:flex-end;gap:9px;min-width:0;margin:0}
 .mc-headbar[data-search=true] .mc-tools>.mc-icon:not(.mc-search){display:none}
 .mc-search[aria-expanded=true]{width:42px;height:42px;padding:0;border:1px solid #d1e1ed;background:white;color:var(--mc-deep)}
 .mc-search[aria-expanded=true]:hover{background:#edf6fc}
@@ -48,6 +48,26 @@ body:has(.care){background:white}
 #product-search input::placeholder{color:#56718a;opacity:1}
 #product-search .mc-icon{height:34px;width:34px}
 #product-search .mc-icon:hover{background:var(--mc-teal)}
+#product-search:not([hidden]):has(.mc-suggestions:not([hidden])){animation:none}
+.mc-suggestions{
+  position:absolute;top:calc(100% + 10px);left:0;right:51px;z-index:1;
+  max-height:min(330px,var(--available,calc(100dvh - var(--mc-header) - 28px)));
+  overflow-y:auto;overscroll-behavior:contain;scroll-padding:5px;
+  border:1px solid var(--line);border-radius:18px;padding:5px;
+  background:var(--surface);box-shadow:0 12px 36px #041d4130;
+}
+.mc-suggestions a{
+  display:flex;align-items:center;justify-content:space-between;gap:10px;
+  min-height:54px;padding:8px 13px;border-radius:12px;color:var(--mc-deep);
+}
+.mc-suggestions span{min-width:0;overflow-wrap:anywhere}
+.mc-suggestions strong,.mc-suggestions small{display:block;line-height:1.25}
+.mc-suggestions strong{font-weight:630;font-size:16px}
+.mc-suggestions small{font-size:13px;color:var(--text-muted);margin-top:2px}
+.mc-suggestions svg{color:var(--macron-teal);flex:none}
+.mc-suggestions a[aria-selected=true]{background:var(--surface-soft);box-shadow:inset 0 0 0 1px var(--macron-teal)}
+@media(hover:hover){.mc-suggestions a:hover{background:var(--surface-soft)}}
+@media(max-width:555px){.mc-suggestions{right:0}}
 @keyframes mc-expand{from{opacity:.25;clip-path:inset(0 0 0 35% round 28px)}to{opacity:1;clip-path:inset(0 round 28px)}}
 @media(min-width:1160px){
   .mc-headbar{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);column-gap:18px}

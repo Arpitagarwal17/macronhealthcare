@@ -1,13 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowRight, Menu, Search, ShoppingBasket, X } from "lucide-react";
+import { Menu, Search, ShoppingBasket, X } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { useBasket } from "@/components/useBasket";
 
 import { useWebsite } from "./WebsiteSettings";
 import ThemeToggle from "./ThemeToggle";
+import NavbarSearch, { type SearchProduct } from "./NavbarSearch";
 
 // Only the presentation and basket routes need a live basket subscription.
 function BasketLink() {
@@ -17,7 +18,7 @@ function BasketLink() {
   </Link>;
 }
 
-export default function Header(){
+export default function Header({ products }: { products: SearchProduct[] }){
   const {brand,company,visibility:v}=useWebsite();
   const navigation = [
   ["/",brand.home], ["/about",brand.about], ["/product-portfolio",brand.products], ["/doctor-presentation",brand.visual]
@@ -26,16 +27,14 @@ export default function Header(){
   const pathname=usePathname();
   const [panel,setPanel]=useState<"menu"|"search"|null>(null);
   const header=useRef<HTMLElement>(null);
-  const search=useRef<HTMLInputElement>(null);
   const trigger=useRef<HTMLButtonElement|null>(null);
   const basket=pathname==="/basket"||pathname.startsWith("/doctor-presentation");
   const close=()=>setPanel(null);
   useEffect(()=>setPanel(null),[pathname]);
   useEffect(()=>{
     if(!panel)return;
-    if(panel==="search")search.current?.focus({preventScroll:true});
     const outside=(e:Event)=>{if(!header.current?.contains(e.target as Node))setPanel(null)};
-    const esc=(e:KeyboardEvent)=>{if(e.key==="Escape"){setPanel(null);trigger.current?.focus({preventScroll:true})}};
+    const esc=(e:KeyboardEvent)=>{if(e.key==="Escape"&&!e.defaultPrevented&&!e.isComposing){setPanel(null);trigger.current?.focus({preventScroll:true})}};
     const resize=()=>{if(panel==="menu"&&window.innerWidth>=840)setPanel(null)};
     document.addEventListener("pointerdown",outside);
     document.addEventListener("focusin",outside);
@@ -59,11 +58,7 @@ export default function Header(){
       <div className="mc-tools">
         <ThemeToggle />
         {basket&&v.aid&&<BasketLink/>}
-        {v.search&&<><form onSubmit={close} action="/product-portfolio" method="get" role="search" id="product-search" hidden={panel!=="search"}>
-          <Search size={18} aria-hidden="true"/>
-          <input ref={search} autoComplete="off" type="search" enterKeyHint="search" name="q" placeholder="Search products" aria-label="Search products by name or composition" required />
-          <button className="mc-icon" aria-label="Show results" type="submit"><ArrowRight aria-hidden size={19}/></button>
-        </form>
+        {v.search&&<><NavbarSearch products={products} open={panel==="search"} close={close} />
         <button type="button" className="mc-icon mc-search" aria-expanded={panel==="search"} aria-controls="product-search"
           onClick={flip("search")} aria-label={panel==="search"?"Close search":"Search products"}>
           {panel==="search" ? <X size={20} aria-hidden/> : <><Search size={18} strokeWidth={2} aria-hidden/><span className="search-words">Search products</span></>}
