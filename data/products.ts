@@ -154,6 +154,14 @@ export const products: Product[] = [
     brandName: "Emifurt-500",
     composition: "Amikacin 500 mg",
     dosageForm: "Injection",
+    productImages: [
+      {
+        src: "/product-photos/emifurt-500.jpg",
+        width: 1672,
+        height: 941,
+        label: "Emifurt-500 Injection",
+      },
+    ],
     visualAidImage: "/visual-aids/emifurt-500-visual-aid.jpg",
     visualAidWidth: 1672,
     visualAidHeight: 941,
@@ -374,6 +382,14 @@ export const products: Product[] = [
     brandName: "M-TROX 1500 SB",
     composition: "Ceftriaxone Sodium 1000 mg + Sulbactam Sodium 500 mg",
     dosageForm: "Injection",
+    productImages: [
+      {
+        src: "/product-photos/m-trox-1500-sb.jpg",
+        width: 1672,
+        height: 941,
+        label: "M-TROX 1500 SB Injection",
+      },
+    ],
     visualAidImage: "/visual-aids/m-trox-1500-sb-visual-aid.jpg",
     visualAidWidth: 1672,
     visualAidHeight: 941,
@@ -665,6 +681,14 @@ export const products: Product[] = [
     brandName: "Molly-Forte",
     composition: "Methylcobalamin 1500 mcg",
     dosageForm: "Injection Dispo Pack",
+    productImages: [
+      {
+        src: "/product-photos/molly-forte-injection.jpg",
+        width: 1672,
+        height: 941,
+        label: "Molly-Forte Injection Dispo Pack",
+      },
+    ],
     visualAidImage: "/visual-aids/molly-forte-injection-visual-aid.jpg",
     visualAidWidth: 1672,
     visualAidHeight: 941,

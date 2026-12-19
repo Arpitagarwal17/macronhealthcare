@@ -2,15 +2,36 @@ import { content } from "@/lib/content";
 import { thumbnailUrl } from "@/data/productUrls";
 import { Title } from "@/components/story/Headline";
 import type { Metadata } from "next";
-import { HOME_TITLE, HOME_DESCRIPTION } from "@/data/seo";
 import Link from "next/link";
 import {ArrowRight,ArrowUpRight} from "lucide-react";
 import Hero from "@/components/story/Hero";
 import FeaturedBrands from "@/components/story/FeaturedBrands";
 import SharedCare from "@/components/story/SharedCare";
 import Motion from "@/components/story/Motion";
-import {productCategories} from "@/data/productCategories";
+import {getProductCategory, productCategories, type ProductCategory} from "@/data/productCategories";
+import type {Product} from "@/data/products";
 import "@/components/story/care.css";
+
+const categoryPicks: Record<ProductCategory, string> = {
+  Tablets: "vtrocef-500",
+  Capsules: "lycron-cap",
+  Syrups: "mactuss",
+  "Dry Syrups": "macroncef-50",
+  Drops: "ferronica-drop",
+  Injections: "m-trox-1500-sb",
+  "Powders & Others": "ppday",
+};
+
+function categoryImage(name: ProductCategory, configured: string, products: Product[]) {
+  // Only the built-in illustrations are automatic. Preserve the editor's uploads.
+  if (!configured.startsWith("/care/")) return configured;
+  const available = products.filter(p =>
+    p.productImages?.length && !p.hidden?.name && !p.hidden?.category &&
+    (p.category ?? getProductCategory(p.dosageForm)) === name
+  );
+  const product = available.find(p => p.slug === categoryPicks[name]) ?? available[0];
+  return product ? thumbnailUrl(product, false) : configured;
+}
 
 function PortfolioLink({label}: {label: string}) {
   return (
@@ -46,13 +67,18 @@ export default async function HomePage(){
       <div className="mc-boundary">
         <h2 id="portfolio-title" className="pc-display pc-section-head" data-rise>{categories.heading}</h2>
         <nav className="pc-grid" aria-label="Product categories">
-          {productCategories.map((name,i)=>
-            <div key={name} data-rise className="pc-category" style={{transitionDelay:(i%4)*62+"ms"}}>
-              <Link prefetch={false} href={"/product-portfolio?category="+encodeURIComponent(name)}>
-                <img src={categories[("image"+i) as keyof typeof categories]} loading="lazy" alt="" width={800} height={800}/>
-                <h3>{name}</h3><ArrowUpRight size={18} aria-hidden/>
-              </Link>
-            </div>)}
+          {productCategories.map((name, i) => {
+            const configured = categories[`image${i}` as keyof typeof categories];
+            const src = categoryImage(name, configured, products);
+            return (
+              <div key={name} data-rise className="pc-category" style={{transitionDelay:(i%4)*62+"ms"}}>
+                <Link prefetch={false} href={"/product-portfolio?category="+encodeURIComponent(name)}>
+                  <img src={src} loading="lazy" decoding="async" alt="" width={800} height={450}/>
+                  <h3>{name}</h3><ArrowUpRight size={18} aria-hidden/>
+                </Link>
+              </div>
+            );
+          })}
         </nav>
         <div className="pc-product-nav" data-rise>
           <PortfolioLink label={categories.link} />

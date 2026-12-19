@@ -146,8 +146,9 @@ Current special corrections:
 - Myovit tablets are now Vitabank tablets (`vitabank-tablets`). The previous
   Vitabank capsule (`vitabank`) is removed. Legacy Myovit links redirect; saved
   Myovit selections migrate to tablets while obsolete capsule selections drop.
-- Emifurt-500 is an injection. Emifurt-500, M-TROX 1500 SB and Molly-Forte injection
-  deliberately have blank product photo frames. Retain their visual aids.
+- Emifurt-500, M-TROX 1500 SB and Molly-Forte injection have separate pack photos
+  and visual aids. Keep Molly-Forte injection and tablets distinct. Homepage
+  category cards use visible product thumbnails unless a custom cover is set.
 - Supplied revised visual aids have versioned paths to avoid immutable-image
   cache collisions. Downloadable PDFs use a version query in `data/downloads.ts`.
 - The Product Card PDF uses fixed font sizes for every product: 34 pt brand,

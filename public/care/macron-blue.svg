@@ -3,14 +3,8 @@
   <desc id="motto">Committed to Quality and Services</desc>
   <style>
     @media (prefers-color-scheme: dark) {
-      .word { fill: #FFFFFF; }
-      .inside { fill: #FFFFFF; }
-      .frame { fill: #09A5AE; }
-      .symbol { fill: #007C88; }
-      .accent { fill: #009FAA; }
-      .sub { fill: #C3E2FF; }
-      .line { fill: #E6F1FF; }
-      .reg { fill: #C8E2FF; }
+      .word, .inside, .sub, .line { fill: #FFFFFF; }
+      .frame, .symbol, .accent, .reg { fill: #009FAA; }
     }
   </style>
   <g id="emblem">

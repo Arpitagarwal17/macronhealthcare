@@ -25,6 +25,9 @@ body:has(.care){background:white}
 .mc-tools{gap:11px}
 .mc-icon,.mc-back{display:inline-flex;justify-content:center;align-items:center;position:relative;width:44px;height:44px;border-radius:32px;transition:background-color .25s,color .25s,border-color .25s;flex:none}
 .mc-icon{color:var(--mc-blue);background:#f1f6fb}
+.mc-theme{border:1px solid #d3e2ef;background:#f8fbfe}
+.mc-theme .mc-sun{display:none}
+@media(scripting:none){.mc-theme{display:none}}
 .mc-search{width:auto;font-size:14.5px;font-weight:600;letter-spacing:-.008em;border:1px solid #d3e2ef;background:#f8fbfe;padding:0 19px;gap:10px}
 .mc-icon:hover,.mc-menu[aria-expanded=true],#product-search .mc-icon{background:var(--mc-blue);color:white;border-color:var(--mc-blue)}
 .mc-icon span:not(.search-words){position:absolute;top:-3px;right:-3px;border-radius:20px;padding:1px 6px;background:var(--mc-teal);color:white;font-size:11px}
@@ -121,6 +124,16 @@ body:has(.care){background:white}
  :is(.mc-footer,.mc-header,.care) *,:is(.mc-footer,.mc-header,.care) *::before,:is(.mc-footer,.mc-header,.care) *::after{transition:none!important;animation:none!important;scroll-behavior:auto!important}
 }
 
+/* Leave space for the basket count alongside the three header controls. */
+@media(max-width:600px){
+ .mc-theme{height:40px;width:40px}
+}
+@media(max-width:389px){
+ .mc-headbar:has(.mc-basket){gap:8px}
+ .mc-headbar[data-search=false] .mc-tools:has(.mc-basket){gap:2px}
+ .mc-headbar[data-search=false] .mc-tools:has(.mc-basket)>.mc-icon{width:clamp(36px,10.5vw,40px);height:40px}
+}
+
 /* Keep the contact shortcut independent of the page reveal animations. */
 .mc-whatsapp {
  --chat:56px;
@@ -167,12 +180,6 @@ body:has(dialog[open],[aria-modal=true],.mc-headbar[data-search=true],.mc-headba
 @media(prefers-reduced-motion:reduce) {
  .mc-whatsapp,.mc-whatsapp:before,.mc-whatsapp *{animation:none;transition:none}
 }
-@media(max-width:1190px){
- body:has(main .mc-whatsapp) main~.mc-whatsapp{display:none}
-}
-@media(min-width:1191px){
- main .mc-whatsapp{display:none}
-}
 
 /* The footer stays navy in both themes. The embedded SVG follows the
    colour scheme of its host. Custom logos keep their white backing. */
@@ -188,6 +195,8 @@ body:has(dialog[open],[aria-modal=true],.mc-headbar[data-search=true],.mc-headba
     box-shadow:0 1px 0 #739eca36,0 4px 22px #010c191a;
   }
   .mc-brand:has(img[src="/care/macron-blue.svg"]) { background:transparent; }
+  .mc-theme .mc-sun { display:block; }
+  .mc-theme .mc-moon { display:none; }
   .mc-brand:not(:has(img[src="/care/macron-blue.svg"])) { padding:5px 8px; border-radius:9px; }
   .mc-nav a:is(:hover,[aria-current]) { color:var(--macron-teal); }
   .mc-nav a::after { background:var(--macron-teal); }
@@ -205,7 +214,7 @@ body:has(dialog[open],[aria-modal=true],.mc-headbar[data-search=true],.mc-headba
   .mc-footer {
     background:linear-gradient(120deg,#05152970,#0623466e),radial-gradient(ellipse at 100% -55%,#1464a8,transparent 68%),
       linear-gradient(114deg,#071d36,var(--mc-footer,#073d80));
-    border-top:1px solid var(--line);
+    box-shadow:inset 0 1px var(--line);
   }
   .mc-back:hover { color:#062a58; }
 }

@@ -7,9 +7,13 @@ A Next.js, TypeScript, Tailwind CSS website for Macron Health Care company infor
 Product packaging photos belong in `public/product-photos/` and the product's
 `productImages` array in `data/products.ts` (source path, width, height and label).
 They appear in the homepage portfolio, Product Portfolio cards and product details.
-Leave `productImages` unset when no photo has been provided; do not substitute a
-visual aid. Emifurt-500, M-TROX 1500 SB and Molly-Forte injection currently have
-blank product photo areas.
+Keep the bundled catalogue in `content/defaults.json` in sync with `data/products.ts`
+and run `npm run catalog:thumbnails` to generate WebP previews. Leave
+`productImages` unset if no photo has been provided.
+
+The homepage uses the preferred product IDs in `categoryPicks` in `app/page.tsx`.
+If a pack is unavailable, it uses another visible photo in the same category,
+then the standard illustration. A custom category upload takes priority.
 
 Keep each strength as a separate product. ETR-90/120, Metoron-XL-25/50 and
 Vtrocef-250/500 each have two entries with individual photos and a shared visual
@@ -66,6 +70,15 @@ npm run dev
 ```
 
 Open `http://localhost:3000`. If that port is busy, use the local URL printed by Next.js.
+
+## Public site appearance
+
+The sun and moon switch in the header overrides the device colour scheme.
+The choice lasts for the tab by default and persists across visits with optional
+storage enabled. The initial head script applies a saved choice before paint.
+Keep dark CSS in `@media (prefers-color-scheme: dark)` blocks. The PostCSS
+transform in `scripts/theme-media.cjs` also applies these rules to an explicit
+dark selection. The default SVG logo follows its container's colour scheme.
 
 ## Deploy on Vercel
 

@@ -1,5 +1,6 @@
 import LiveUpdates from "@/components/LiveUpdates";
 import { companyInfo,content } from "@/lib/content";
+import { themeScript } from "@/lib/theme";
 import { WebsiteSettings } from "@/components/WebsiteSettings";
 export const dynamic = "force-dynamic";
 import type { Metadata, Viewport } from "next";
@@ -74,10 +75,6 @@ export const viewport: Viewport = {
   initialScale: 1,
   viewportFit: "cover",
   colorScheme: "light dark",
-  themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#063B78" },
-    { media: "(prefers-color-scheme: dark)", color: "#091b30" },
-  ],
 };
 
 export default async function RootLayout({
@@ -130,8 +127,9 @@ export default async function RootLayout({
 
   const palette={"--mc-blue":brand.blue,"--mc-teal":brand.teal,"--mc-footer":brand.footer} as React.CSSProperties;
   return (
-    <html style={palette} lang="en-IN" data-scroll-behavior="smooth">
+    <html style={palette} lang="en-IN" data-scroll-behavior="smooth" suppressHydrationWarning>
       <head>
+        <script dangerouslySetInnerHTML={{ __html: themeScript }} />
         <link rel="preload" href="/stories/figtree.woff2" as="font" crossOrigin="anonymous" type="font/woff2" />
         <script
           type="application/ld+json"

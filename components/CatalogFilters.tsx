@@ -5,7 +5,6 @@ import { Check, ChevronDown, Search, X } from "lucide-react";
 import { productCategoryFilters } from "@/data/productCategories";
 import { therapeuticAreas } from "@/data/productMeta";
 import type { useCatalogFilters } from "./useCatalogFilters";
-import FloatingWhatsApp from "./FloatingWhatsApp";
 import styles from "./Catalog.module.css";
 
 type FilterMenuProps = {
@@ -112,7 +111,6 @@ export default function CatalogFilters({
         <span className={styles.status} role="status" aria-live="polite">
           {resultCount === totalCount ? resultCount : `${resultCount} of ${totalCount}`} {aids ? "visual aids" : "products"}
         </span>
-        <div className={styles.quickChat}><FloatingWhatsApp /></div>
       </div>
       <FilterMenu id={idPrefix+"-category"} label="Dosage form" value={selectedCategory}
         options={productCategoryFilters} onSelect={value=>replaceFilter("category",value)} />

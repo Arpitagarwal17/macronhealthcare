@@ -137,9 +137,20 @@
 .pc-grid{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:clamp(16px,1.7vw,28px)}
 .pc-category{grid-column:span 2}
 .pc-category:nth-child(5){grid-column:2/span 2}
-.pc-category a{isolation:isolate;display:flex;flex-direction:column;align-items:center;background:white;box-shadow:0 4px 20px #10386204,0 16px 33px -26px #17385928;position:relative;height:100%;border-radius:22px;overflow:hidden;padding:clamp(24px,2.3vw,36px) 12px clamp(22px,2.15vw,34px);gap:clamp(16px,1.5vw,24px);transition:transform .5s var(--mc-ease),box-shadow .4s}
-.pc-category img{width:72%;aspect-ratio:1;object-fit:contain;filter:brightness(1.009)}
-.pc-category h3{text-align:center;font-size:clamp(18px,1.52vw,23px);font-weight:605;line-height:1.25;letter-spacing:-.025em}
+.pc-category a{isolation:isolate;display:flex;flex-direction:column;align-items:center;background:white;box-shadow:0 4px 20px #10386204,0 16px 33px -26px #17385928;position:relative;height:100%;border-radius:22px;overflow:hidden;padding:0 0 clamp(16px,1.6vw,24px);gap:clamp(14px,1.35vw,21px);transition:transform .5s var(--mc-ease),box-shadow .4s}
+.pc-category img{
+  display:block;
+  width:100%;
+  height:auto;
+  aspect-ratio:7/5;
+  background:white;
+  padding:5%;
+  object-fit:contain;
+  filter:brightness(1.009);
+}
+/* Use the extra white margins on these two bottle photos. Keep uploads fully visible. */
+.pc-category img:is([src="/catalog/photos/mactuss.webp"],[src="/catalog/photos/macroncef-50.webp"]){object-fit:cover}
+.pc-category h3{padding-inline:6px;text-align:center;font-size:clamp(18px,1.52vw,23px);font-weight:605;line-height:1.25;letter-spacing:-.025em}
 .pc-category svg{position:absolute;top:17px;right:17px;color:var(--mc-teal);opacity:0;transition:transform .35s,opacity .35s;transform:translate(-4px,4px)}
 .pc-category a:is(:hover,:focus-visible){box-shadow:0 22px 44px -22px #0e468e38;transform:translateY(-5px)}
 .pc-category a:is(:hover,:focus-visible) svg{transform:none;opacity:1}
@@ -346,9 +357,10 @@
 }
 @media(max-width:970px){
  .pc-person .pc-textlink{font-size:15px;gap:8px}
- .pc-grid{grid-template-columns:repeat(6,minmax(0,1fr))}
- .pc-category:nth-child(5){grid-column:span 2}.pc-category:last-child{grid-column:3/span 2}
- .pc-category a{padding:23px 8px}.pc-category img{width:65%}
+ .pc-grid{gap:13px}
+ .pc-category a{border-radius:16px}
+ .pc-category h3{font-size:clamp(14px,1.9vw,18px)}
+ .pc-category svg{display:none}
  .pc-board{grid-template-columns:1fr;gap:44px}.pc-person .pc-portrait{width:min(240px,42%)}
  .pc-offices{display:grid;grid-template-columns:1fr 1fr;gap:7%;border:none;border-top:1px solid #c8ddec;padding:38px 0 0}
  .pc-offices>div+div{margin-top:0}
@@ -404,10 +416,10 @@
  .pc-about-hero h1{font-size:clamp(50px,12.7vw,66px)}
  .pc-section-head{margin-bottom:28px}
  .pc-textlink{font-size:15px;gap:10px}
- .pc-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:13px}
+ .pc-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+ .pc-category:nth-child(5){grid-column:span 2}
  .pc-category:last-child{grid-column:2/span 2}
- .pc-category a{padding:21px 4px 18px;border-radius:16px;gap:14px}
- .pc-category svg{display:none}.pc-category h3{font-size:clamp(14px,3.75vw,17px)}
+ .pc-category h3{font-size:clamp(14px,3.75vw,17px)}
  .pc-display{font-size:clamp(36px,8.9vw,48px)}
 
 
@@ -426,7 +438,7 @@
  .pc-about-hero{height:clamp(488px,100svh - var(--mc-header),620px)}
 }
 @media(max-width:370px){
- .pc-category h3{font-size:13px}.pc-category a{padding:18px 2px 16px}
+ .pc-category h3{font-size:13px}
  .pc-person .pc-portrait{width:35%}.pc-person .pc-textlink{font-size:13px}
 }
 @media (max-height:650px) and (orientation:landscape){
@@ -557,11 +569,7 @@
     background:linear-gradient(140deg,#183654,#112942);
     box-shadow:inset 0 0 0 1px #87b9ec29,var(--shadow);
   }
-  .pc-category img {
-    box-sizing:border-box; padding:4%; border-radius:50%; background:white;
-    box-shadow:0 8px 20px #02112444;
-  }
-  .pc-category svg, .pc-offices p, .pc-guide-title[aria-expanded=false]:hover em { color:var(--aqua); }
+  .pc-offices p, .pc-guide-title[aria-expanded=false]:hover em { color:var(--aqua); }
   .pc-category a:is(:hover,:focus-visible) {
     box-shadow:inset 0 0 0 1px #72ded2ba,0 16px 36px -16px #010c1dab;
   }

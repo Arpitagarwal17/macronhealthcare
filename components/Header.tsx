@@ -8,6 +8,7 @@ import { useEffect, useRef, useState } from "react";
 import { useBasket } from "@/components/useBasket";
 
 import { useWebsite } from "./WebsiteSettings";
+import ThemeToggle from "./ThemeToggle";
 
 export default function Header(){
   const {brand,company,visibility:v}=useWebsite();
@@ -50,7 +51,8 @@ export default function Header(){
           aria-current={(path==="/"?pathname==="/":pathname===path||pathname.startsWith(path+"/"))?"page":undefined}>{label}</Link>)}
       </nav>
       <div className="mc-tools">
-        {basket&&v.aid&&<Link href="/basket" className="mc-icon" aria-label={"Presentation basket, "+(isReady?count:0)+" products"}>
+        <ThemeToggle />
+        {basket&&v.aid&&<Link href="/basket" className="mc-icon mc-basket" aria-label={"Presentation basket, "+(isReady?count:0)+" products"}>
           <ShoppingBasket size={21}/>{isReady&&count>0&&<span>{count}</span>}</Link>}
         {v.search&&<><form onSubmit={close} action="/product-portfolio" method="get" role="search" id="product-search" hidden={panel!=="search"}>
           <Search size={18} aria-hidden="true"/>

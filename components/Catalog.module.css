@@ -20,6 +20,7 @@
 .body{margin-top:calc(-1 * var(--overlap));padding-bottom:clamp(64px,7vw,116px);min-height:65svh}
 .origin{scroll-margin-top:10px}
 .tools {position:sticky;top:var(--sticky);z-index:15}
+.tools:has(.options){z-index:39}
 .catalog:has(.tools[data-selection=true]){--nav:calc(var(--filter-height) + 76px)}
 .filters {
   position:relative;z-index:2;display:grid;
@@ -146,12 +147,7 @@
 .selection i{display:block;flex:1}
 .selection svg{color:var(--mc-mint)}
 .selection a:hover{color:var(--mc-mint)}
-.quickChat{display:none}
 @media(max-width:1190px) {
-  .quickChat{display:block;flex:none}
-  .quickChat :global(a.mc-whatsapp){position:relative;inset:auto;--chat:40px;z-index:1;animation:none}
-  .quickChat :global(a.mc-whatsapp):before,.quickChat :global(a.mc-whatsapp) span{display:none}
-  .search{padding-right:13px}
   .search .status{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
   .filters{grid-template-columns:minmax(0,1fr) 22% 26%}
 }
@@ -163,6 +159,10 @@
  .composition{font-size:15px}
  .actions :is(button,a){font-size:14px}
  .enquiry,.actions button{padding-inline:13px}
+}
+/* Keep Enquire and Add clear of the fixed WhatsApp link as cards scroll past. */
+@media(max-width:1110px) {
+ :global(body:has(.mc-whatsapp)) .actions{padding-right:clamp(8px,60px - 5vw,32px)}
 }
 @media(max-width:1010px) {
  .status{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
@@ -219,12 +219,10 @@
  .composition{font-size:15.5px}
  .actions :is(button,a){font-size:15px}
  .selection a{gap:8px;font-size:14.5px;padding:10px 14px}
- .search{padding-right:8px}
- .quickChat :global(a.mc-whatsapp){--chat:37px}
  .reveal[data-in=true]{animation-delay:0s}
 }
 @media(max-width:420px){
- .search{gap:8px;padding:0 8px 0 12px}
+ .search{gap:8px;padding-inline:12px}
  .search input{font-size:16px;letter-spacing:-.02em}
  .trigger{font-size:14px;padding-inline:12px;gap:5px}
  .trigger svg{width:16px}
@@ -236,6 +234,8 @@
  .shortcuts button{font-size:13.5px;gap:4px}
 }
 @media(max-width:365px){
+ :global(body:has(.mc-whatsapp)) .actions{padding-right:26px}
+ .view{gap:4px}
  .trigger{font-size:13px;padding-inline:10px}
  .trigger svg{width:14px}
  .details{padding:16px}
@@ -295,6 +295,7 @@
   }
   /* Keep the catalogue photography on its own white mount. */
   .picture, .card[data-aid=true] .picture {
-    margin:10px 10px 0; padding:0; border-radius:14px; border:0;
+    /* At 16:9 the 16px of horizontal inset removes 9px of height. */
+    margin:9px 8px 0; padding:0; border-radius:14px; border:0;
   }
 }

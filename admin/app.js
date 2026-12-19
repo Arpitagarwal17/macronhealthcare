@@ -623,7 +623,8 @@ function settings(){
       ['One','Two','Three'].map((n,i)=>full('care'+n,'Point '+(i+1))+copy('care'+n+'Text','Description',2)).join('')+pic('careImage','Section image','careAlt'));
   }else if(key==='categories'){
     html=block('Product portfolio',f('heading','Heading')+f('link','Button text'))+
-      block('Category images',db.categories.map((label,i)=>img('image'+i,label)).join(''),'','paired');
+      block('Category images',db.categories.map((label,i)=>img('image'+i,label)).join(''),
+        'Each card uses a visible product photo from its category. The standard illustration appears when no photo is available. Upload a custom image to override the automatic choice.','paired');
   }else if(key==='about'){
     html=block('About us banner',hero()+pic('image','Banner image','alt'))+
       block('Our story',full('historyTitle','Heading')+copy('history','Story',5))+

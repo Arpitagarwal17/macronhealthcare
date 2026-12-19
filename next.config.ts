@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import type { NextConfig } from "next";
 
 const isDevelopment = process.env.NODE_ENV === "development";
@@ -64,6 +65,13 @@ const nextConfig: NextConfig = {
     ];
   },
   webpack: (config, { isServer, webpack }) => {
+    // A theme transform change also affects CSS modules whose source hasn't changed.
+    if (config.cache?.type === "filesystem") {
+      config.cache.buildDependencies.postcss = [
+        resolve("postcss.config.mjs"),
+        resolve("scripts/theme-media.cjs"),
+      ];
+    }
     if (!isServer) {
       config.resolve = config.resolve ?? {};
       config.resolve.alias = {
