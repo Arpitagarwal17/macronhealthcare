@@ -1,7 +1,7 @@
 import { COMPANY_SOCIAL_IMAGE } from "@/data/seo";
 import type {Metadata} from "next";
 import Link from "next/link";
-import {ArrowDown, ArrowUpRight} from "lucide-react";
+import {ArrowDown} from "lucide-react";
 import {companyInfo,content} from "@/lib/content";
 import Headline,{headingText,Title} from "@/components/story/Headline";
 import NearPicture from "@/components/story/NearPicture";
@@ -41,22 +41,21 @@ export default async function AboutUs(){
       </div>
     </section>}
     {(v.mission||v.vision||v.values)&&<Principles config={principles}/>}
-    {(v.leadership||v.offices)&&<section className="mc-boundary pc-board pc-pad" aria-label="Company" id="leadership">
-      {v.leadership&&<div className="pc-person" data-rise>
+    {v.leadership&&<section className="mc-boundary pc-board pc-pad" aria-labelledby="leadership-label" id="leadership">
+      <div className="pc-person" data-rise>
         {v.portrait&&<div className="pc-portrait"><NearPicture><img loading="lazy" decoding="async" src={about.portrait} width={1080} height={1350} alt={company.director}/></NearPicture></div>}
         <div>
           <p className="pc-kicker">Leadership</p>
           <h2 id="leadership-label">{headingText(company.director)}</h2><p className="pc-body">{about.role}</p>
-          <Link className="pc-textlink" href="/company-info">Company information <ArrowUpRight size={17}/></Link>
         </div>
-      </div>}
-      {v.offices&&<div className="pc-offices" data-rise>
-        {company.addresses.map(addr=><div key={addr.label}>
-          <h3>{headingText(addr.city)}</h3>
-          <p>{addr.role}</p>
-          <address>{addr.lines.join(" ")}</address>
-        </div>)}
-      </div>}
+      </div>
+      <div className="pc-director-note" data-rise>
+        <h3>A Message from the <em>Director</em></h3>
+        <blockquote className="pc-body">
+          <p>&ldquo;Since 1999, our journey at Macron Health Care has been guided by a simple belief that every family deserves access to quality medicines they can trust.</p>
+          <p>I am grateful to the healthcare professionals, business partners and our dedicated team who have been part of this journey. As we move forward, my commitment remains to uphold the highest standards of quality, integrity and service, while keeping the well-being of every patient at the heart of our work.&rdquo;</p>
+        </blockquote>
+      </div>
     </section>}
   </div>
 }
