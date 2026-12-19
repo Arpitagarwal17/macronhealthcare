@@ -15,7 +15,7 @@ export function CompanyPrinciples() {
       <div className="page-shell">
         <div className={styles.sectionIntro} data-reveal>
           <p className="eyebrow">Our principles</p>
-          <h2 id="principles-heading" className={styles.heading}>What guides us.</h2>
+          <h2 id="principles-heading" className={styles.heading}>What guides us</h2>
         </div>
         <div className={styles.principleGrid}>
           {principles.map(({ id, title, icon: Icon, text }, index) => (
@@ -46,7 +46,7 @@ export function QualityCommitment({ showLink = true }: { showLink?: boolean }) {
         </div>
         <div data-reveal="1">
           <p className="eyebrow">For patients and doctors</p>
-          <h2 id="quality-heading" className={styles.heading}>Healthcare is a shared responsibility.</h2>
+          <h2 id="quality-heading" className={styles.heading}>Healthcare is a shared responsibility</h2>
           <p className={styles.copy}>We respect the expertise of doctors and the dignity of patients. These values guide the way we work.</p>
           <ul className={styles.qualityList}>
             <li><HeartHandshake size={23} aria-hidden="true" /><div><h3>Patients as people</h3><p>An outlook grounded in empathy, dignity and respect.</p></div></li>

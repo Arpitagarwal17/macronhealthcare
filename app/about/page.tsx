@@ -3,7 +3,7 @@ import type {Metadata} from "next";
 import Link from "next/link";
 import {ArrowDown, ArrowUpRight} from "lucide-react";
 import {companyInfo,content} from "@/lib/content";
-import Headline,{Title} from "@/components/story/Headline";
+import Headline,{headingText,Title} from "@/components/story/Headline";
 import Motion from "@/components/story/Motion";
 import Principles from "@/components/story/Principles";
 import "@/components/story/care.css";
@@ -45,13 +45,13 @@ export default async function AboutUs(){
         {v.portrait&&<div className="pc-portrait"><img loading="lazy" src={about.portrait} width={1080} height={1350} alt={company.director}/></div>}
         <div>
           <p className="pc-kicker">Leadership</p>
-          <h2 id="leadership-label">{company.director}</h2><p className="pc-body">{about.role}</p>
+          <h2 id="leadership-label">{headingText(company.director)}</h2><p className="pc-body">{about.role}</p>
           <Link className="pc-textlink" href="/company-info">Company information <ArrowUpRight size={17}/></Link>
         </div>
       </div>}
       {v.offices&&<div className="pc-offices" data-rise>
         {company.addresses.map((addr,i)=><div key={addr.label}>
-          <h3>{i===0?c.city1:c.city2}</h3>
+          <h3>{headingText(i===0?c.city1:c.city2)}</h3>
           <p>{i===0?"Registered office":"Operational depot"}</p>
           <address>{addr.lines.join(" ")}</address>
         </div>)}

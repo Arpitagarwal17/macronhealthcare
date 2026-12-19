@@ -2,6 +2,7 @@ import { COMPANY_SOCIAL_IMAGE } from "@/data/seo";
 import type { Metadata } from "next";
 import { ArrowUpRight, MapPin, Mail, MessageCircle, Phone } from "lucide-react";
 import { companyInfo,content } from "@/lib/content";
+import { headingText } from "@/components/story/Headline";
 import "@/components/story/care.css";
 import styles from "./contact.module.css";
 
@@ -50,7 +51,7 @@ export default async function ContactPage() {
             const city = index === 0 ? c.city1 : c.city2;
             const maps = "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(lines.join(" "));
             return <div key={label} className={styles.location}>
-              <h3>{city}</h3>
+              <h3>{headingText(city)}</h3>
               <p className={styles.office}>{index === 0 ? "Registered office" : "Operational depot"}</p>
               <address>{lines.join(" ")}</address>
               {v.maps&&<a href={maps} target="_blank" rel="noopener noreferrer" aria-label={"View " + city + " on Google Maps (opens in a new tab)"}>

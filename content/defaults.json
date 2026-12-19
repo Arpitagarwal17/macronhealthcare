@@ -1445,7 +1445,7 @@
   ],
   "site": {
     "hero": {
-      "headline": "Care you\ncan trust.",
+      "headline": "Care you\ncan trust",
       "intro": "An Indian pharmaceutical company serving families since 1999.",
       "image": "/care/family-2560.webp",
       "alt": "A mother straightens her son’s collar before he sets off.",
@@ -1463,13 +1463,13 @@
     },
     "home": {
       "showAbout": true,
-      "aboutTitle": "Care across generations.",
+      "aboutTitle": "Care across generations",
       "aboutCopy": "Since 1999, Macron Health Care has served families across India with medicines, nutritional supplements and Ayurvedic products.",
       "aboutImage": "/stories/generations.webp",
       "aboutAlt": "A father and daughter talk during their morning walk.",
       "aboutLink": "About Macron",
       "showCare": true,
-      "careTitle": "Healthcare is a shared responsibility.",
+      "careTitle": "Healthcare is a shared responsibility",
       "careCopy": "We respect the expertise of doctors and the dignity of patients. These values guide the way we work.",
       "careImage": "/stories/doctor-visit.webp",
       "careAlt": "A family doctor listens to a woman during a visit to her home.",
@@ -1496,7 +1496,7 @@
       "intro": "An Indian pharmaceutical company committed to quality and service.",
       "image": "/care/operations-2560.webp",
       "alt": "A pharmaceutical team checking cartons and stock records.",
-      "historyTitle": "Serving families since 1999.",
+      "historyTitle": "Serving families since 1999",
       "history": "Macron Health Care has grown through lasting relationships with healthcare professionals across India. Our commitment remains the same — to make quality medicines accessible and dependable for every generation.",
       "director": "Mr. RB Gupta",
       "role": "Company Director",

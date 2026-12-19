@@ -5,6 +5,7 @@ import type {KeyboardEvent, TouchEvent} from "react";
 import {Pause, Play} from "lucide-react";
 
 import {useWebsite} from "../WebsiteSettings";
+import {headingText} from "./Headline";
 import type {Site} from "@/lib/content";
 export default function Principles({config:c}:{config:Site["principles"]}) {
   const {visibility:v}=useWebsite();
@@ -120,7 +121,7 @@ export default function Principles({config:c}:{config:Site["principles"]}) {
           </button>
         </div>
         <div className="pc-guide-list">
-          <h2 className="pc-kicker" id="guide-heading" data-rise>{c.title}</h2>
+          <h2 className="pc-kicker" id="guide-heading" data-rise>{headingText(c.title)}</h2>
           {stories.map((s,i) => {
             const open = i===current && expanded;
             return (
@@ -130,7 +131,7 @@ export default function Principles({config:c}:{config:Site["principles"]}) {
                     aria-expanded={open} aria-controls={s.key+"-copy"}
                     onClick={() => choose(i,true)} onKeyDown={e => onKey(e,i)}
                     onFocus={e => {if(e.currentTarget.matches(":focus-visible")) setAutomatic(false)}}>
-                    <span>Our <em>{s.key}.</em></span>
+                    <span>Our <em>{s.key}</em></span>
                     <span className="pc-guide-switch" aria-hidden />
                   </button>
                 </h3>

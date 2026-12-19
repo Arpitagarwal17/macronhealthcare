@@ -8,10 +8,10 @@ import styles from "./CompanyCore.module.css";
 
 const STEP_DURATION = 6500;
 const principles = [
-  { label: "Our mission", icon: Compass, title: "Purpose in every step.", text: "To contribute to better healthcare through responsible work, meaningful relationships and dependable service.", href: "/about#mission" },
-  { label: "Our vision", icon: Eye, title: "A healthier tomorrow.", text: "A future where healthcare is shaped by understanding, trust and respect for every person receiving care.", href: "/about#vision" },
-  { label: "Our values", icon: ShieldCheck, title: "Integrity. Empathy. Respect.", text: "The principles that guide our decisions and our relationships with doctors, patients and the people we work with.", href: "/about#values" },
-  { label: "Our promise", icon: HeartHandshake, title: "To keep moving forward.", text: "To listen, to keep improving, and to approach our work with the care and responsibility that healthcare deserves.", href: "/about#quality" },
+  { label: "Our mission", icon: Compass, title: "Purpose in every step", text: "To contribute to better healthcare through responsible work, meaningful relationships and dependable service.", href: "/about#mission" },
+  { label: "Our vision", icon: Eye, title: "A healthier tomorrow", text: "A future where healthcare is shaped by understanding, trust and respect for every person receiving care.", href: "/about#vision" },
+  { label: "Our values", icon: ShieldCheck, title: "Integrity, empathy, respect", text: "The principles that guide our decisions and our relationships with doctors, patients and the people we work with.", href: "/about#values" },
+  { label: "Our promise", icon: HeartHandshake, title: "To keep moving forward", text: "To listen, to keep improving, and to approach our work with the care and responsibility that healthcare deserves.", href: "/about#quality" },
 ];
 
 export default function CompanyCore() {
@@ -84,7 +84,7 @@ export default function CompanyCore() {
     <section ref={root} id="our-company" className={styles.section} aria-labelledby="company-heading">
       <div className="page-shell">
         <div className={styles.headingRow} data-reveal>
-          <div><p className="eyebrow">At our core</p><h2 id="company-heading">Our values. A shared purpose.</h2></div>
+          <div><p className="eyebrow">At our core</p><h2 id="company-heading">Our values, a shared purpose</h2></div>
           <p>What we stand for shapes how we work, who we serve and the future we want to help build.</p>
         </div>
         <div className={styles.experience} data-playing={animating} data-reduced-motion={reducedMotion}>

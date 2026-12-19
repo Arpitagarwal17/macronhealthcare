@@ -1,5 +1,5 @@
 import {content} from "@/lib/content";
-import {Title} from "./Headline";
+import {headingText,Title} from "./Headline";
 import Link from "next/link";
 import {ArrowUpRight, HeartHandshake, ShieldCheck, Stethoscope} from "lucide-react";
 import styles from "./SharedCare.module.css";
@@ -31,7 +31,7 @@ export default async function SharedCare() {
             {commitments.map(({Icon,title,copy})=>(
               <li key={title} data-rise>
                 <Icon size={28} strokeWidth={1.8} aria-hidden />
-                <div><h3>{title}</h3><p>{copy}</p></div>
+                <div><h3>{headingText(title)}</h3><p>{copy}</p></div>
               </li>
             ))}
           </ul>

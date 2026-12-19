@@ -1,6 +1,6 @@
 import { content } from "@/lib/content";
 import { thumbnailUrl } from "@/data/productUrls";
-import { Title } from "@/components/story/Headline";
+import { headingText, Title } from "@/components/story/Headline";
 import type { Metadata } from "next";
 import Link from "next/link";
 import {ArrowRight,ArrowUpRight} from "lucide-react";
@@ -65,7 +65,7 @@ export default async function HomePage(){
     </FeaturedBrands>}
     {v.categories && <section className="pc-catalog pc-pad" aria-labelledby="portfolio-title" id="portfolio">
       <div className="mc-boundary">
-        <h2 id="portfolio-title" className="pc-display pc-section-head" data-rise>{categories.heading}</h2>
+        <h2 id="portfolio-title" className="pc-display pc-section-head" data-rise>{headingText(categories.heading)}</h2>
         <nav className="pc-grid" aria-label="Product categories">
           {productCategories.map((name, i) => {
             const configured = categories[`image${i}` as keyof typeof categories];

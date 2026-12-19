@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ArrowUp, ArrowUpRight, Download, Mail, Phone } from "lucide-react";
 import {content,companyInfo,documents} from "@/lib/content";
 import CurrentYear from "@/components/CurrentYear";
+import {headingText} from "./story/Headline";
 
 
 export default async function Footer(){
@@ -26,14 +27,14 @@ export default async function Footer(){
           </address>
         </div>
         {(v.footerAbout||v.footerLeadership&&v.leadership||v.footerCompany||v.footerContact)&&<nav aria-label="Company">
-          <h2>{brand.company}</h2>
+          <h2>{headingText(brand.company)}</h2>
           {v.footerAbout&&<Link href="/about">{brand.about}</Link>}
           {v.footerLeadership&&v.leadership&&<Link href="/about#leadership">{brand.leadership}</Link>}
           {v.footerCompany&&<Link href="/company-info">{brand.info}</Link>}
           {v.footerContact&&<Link href="/contact">{brand.contact}</Link>}
         </nav>}
         {(v.footerProducts||v.footerVisual&&v.aid||v.cardPDF||v.mrpPDF)&&<nav aria-label="Resources">
-          <h2>{brand.resources}</h2>
+          <h2>{headingText(brand.resources)}</h2>
           {v.footerProducts&&<Link href="/product-portfolio">{brand.products}</Link>}
           {v.footerVisual&&v.aid&&<Link href="/doctor-presentation">{brand.visual}</Link>}
           {v.cardPDF&&<a href={productDownloads.productCard.href} download={productDownloads.productCard.fileName}>

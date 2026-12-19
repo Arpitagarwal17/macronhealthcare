@@ -10,7 +10,7 @@ export default function HeritageSection() {
         <div className={styles.headingBlock} data-reveal>
           <p className={styles.since}>Since {company.servingSince}</p>
           <h2 id="heritage-heading" className={styles.heading}>
-            A legacy of quality and service.
+            A legacy of quality and service
           </h2>
         </div>
 
