@@ -6,6 +6,7 @@ const sharp = require('sharp');
 const defaults=require('../content/defaults.json');
 const {prepareSite}=require('../lib/siteSettings.cjs');
 const mapRegions=require('../data/indiaPresence.json');
+const search=require('../lib/search.cjs');
 const categoryPicks=require('../data/homeCategoryPicks.json');
 const visibilityGroups=require('./visibility.json');
 const root = process.cwd();
@@ -105,7 +106,7 @@ function view(state){
     const {label,time}=JSON.parse(fs.readFileSync(path.join(historyDir,f),'utf8'));
     return {label,time,key:f};
   });
-  return {...state,history:log,original:defaults.site,visibilityGroups,mapRegions,
+  return {...state,history:log,original:defaults.site,visibilityGroups,mapRegions,search:search.editorEntries(state),
     categoryPhotos:state.categories.map(category=>categoryPhotos(state,category))};
 }
 function commit(before,after,label){
@@ -185,7 +186,8 @@ function product(v,prior,state){
     hidden,retail:retailDetails(v.retail,prior?.retail),
     productImages:photo?[{...photo,label:brandName+' '+dosageForm}]:[],
     visualAidImage:aid?.src||'',visualAidWidth:aid?.width||0,visualAidHeight:aid?.height||0,
-    seoTitle:text(v.seoTitle||'',100,false),seoDescription:text(v.seoDescription||'',220,false),updated:new Date().toISOString()};
+    seoImage:prior?.seoImage,aidSeoTitle:prior?.aidSeoTitle,aidSeoDescription:prior?.aidSeoDescription,aidSeoImage:prior?.aidSeoImage,
+    seoTitle:text(v.seoTitle||'',100,false),seoDescription:text(v.seoDescription||'',240,false),updated:new Date().toISOString()};
 }
 const mediaKeys=/^(image\d?|.*Image|portrait|logo|card|mrp)$/;
 const policyKeys={privacy:'browsing',terms:'site-use',cookies:'your-choice'};
@@ -204,7 +206,7 @@ function coverage(value){
   });
 }
 function section(key,input,state){
-  check(Object.hasOwn(defaults.site,key)&&input&&typeof input==='object');
+  check(key!=='search'&&Object.hasOwn(defaults.site,key)&&input&&typeof input==='object');
   const schema=defaults.site[key], old=state.site[key], result={};
   for(const [name,original] of Object.entries(schema)){
     // Keep new settings when a form was opened before the last deployment.
@@ -271,6 +273,47 @@ function section(key,input,state){
   state.site[key]=result;
   prepareSite(state.site,defaults.site);
 }
+function changeSearch(state,key,value){
+  check(value && typeof value==='object' && !Array.isArray(value),'Check your search settings.');
+  const row=search.editorEntries(state).rows.find(item=>item.key===key);
+  check(row,'This page is no longer available.',404);
+  const title=text(value.title,100,row.group==='pages');
+  const description=text(value.description,240,row.group==='pages');
+  let image=row.image;
+  if(Object.hasOwn(value,'image') && value.image!==(image?.src||'')){
+    image=undefined;
+    if(value.image!==''){
+      const meta=locate(value.image);
+      check(meta?.kind==='image' && meta.slug===(row.group==='pages'?'seo-page':'seo-item'),
+        'Select a valid sharing image.');
+      image={src:value.image,width:meta.width,height:meta.height};
+    }
+  }
+  const now=new Date().toISOString();
+  if(row.group==='pages'){
+    const s=state.site;
+    const {field}=search.pages[key];
+    if(key==='home'){
+      const name=text(value.name,70);
+      s.search.name=name===s.company.name?'':name;
+      s.hero.title=title;
+    }
+    if(field)s[field[0]][field[1]]=description;
+    s.search.pages[key]={
+      title:key==='home'||title===row.defaultTitle?undefined:title,
+      description:field?undefined:description,image,updated:now,
+    };
+  }else{
+    const visual=row.group==='aids';
+    const p=state.products.find(item=>key===(visual?'aid-':'product-')+item.slug);
+    const prefix=visual?'aidSeo':'seo';
+    p[prefix+'Title']=title;
+    p[prefix+'Description']=description;
+    p[prefix+'Image']=image;
+    p.updated=now;
+  }
+  return 'Updated search appearance for '+row.label+(row.group==='aids'?' visual aid':'');
+}
 function action(cmd,actor){
   const before=get();
   check(cmd.version===before.version,'The website changed in another tab. Reload before editing.',409);
@@ -296,6 +339,8 @@ function action(cmd,actor){
       p.status=cmd.op;label=(p.status==='visible'?'Showed ':'Hid ')+p.brandName;
     }
     p.updated=new Date().toISOString();
+  }else if(cmd.op==='search'){
+    label=changeSearch(state,cmd.key,cmd.value);
   }else if(cmd.op==='section'){
     section(cmd.key,cmd.value,state);
     label='Changed '+({visibility:'site visibility',hero:'hero banner',home:'home sections',presence:'Our Presence',profile:'Company Information',categories:'product categories',about:'About us',principles:'mission and vision',company:'contact details',brand:'branding',catalogue:'portfolio and visual aids',documents:'downloads',privacy:'privacy policy',terms:'terms and conditions',cookies:'cookie policy'})[cmd.key];

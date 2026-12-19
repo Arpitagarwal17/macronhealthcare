@@ -4,10 +4,11 @@ import { content } from "@/lib/content";
 
 export const dynamic = "force-dynamic";
 
-const pages = [
-  "/", "/about", "/product-portfolio", "/doctor-presentation", "/company-info",
-  "/contact", "/privacy-policy", "/terms-and-conditions", "/cookie-policy",
-];
+const {pages}: {pages: Record<string, {path:string}>}=require("../../lib/search.cjs");
+
+function lastChange(updated?:string) {
+  return updated && Date.parse(updated)>SITE_LAST_UPDATED.getTime()?updated:SITE_LAST_UPDATED.toISOString();
+}
 
 function location(path: string) {
   return absoluteUrl(path).replaceAll("&", "&amp;").replaceAll("<", "&lt;")
@@ -32,16 +33,16 @@ function entry(path: string, updated?: string, images: string[] = []) {
 
 export async function GET() {
   // Use the same published, visibility-filtered records as the product pages.
-  // The global save timestamp also changes for unrelated admin edits, so
-  // leave lastmod off pages without a reliable page-specific timestamp.
-  const { products } = await content();
+  // Only report a new date for a known content or metadata change.
+  const { products, site } = await content();
+  const changes:Record<string,{updated?:string}> = site.search.pages;
   const xml = [
     '<?xml version="1.0" encoding="UTF-8"?>',
     '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">',
-    ...pages.map(path => entry(path)),
+    ...Object.entries(pages).map(([key,{path}]) => entry(path,lastChange(changes[key]?.updated))),
     ...products.map(product => entry(
       "/product-portfolio/" + productSlug(product.slug),
-      product.updated || SITE_LAST_UPDATED.toISOString(),
+      lastChange(product.updated),
       [...(product.productImages ?? []).map(photo => photo.src), product.visualAidImage],
     )),
     "</urlset>",

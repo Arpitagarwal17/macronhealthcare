@@ -2,7 +2,7 @@ import { content } from "@/lib/content";
 import { thumbnailUrl } from "@/data/productUrls";
 import { homeSrcSet } from "@/lib/homeImages";
 import { headingText, Title } from "@/components/story/Headline";
-import type { Metadata } from "next";
+import { pageMetadata, PageSchema } from "@/lib/pageMetadata";
 import Link from "next/link";
 import {ArrowRight,ArrowUpRight} from "lucide-react";
 import Hero from "@/components/story/Hero";
@@ -36,13 +36,10 @@ function PortfolioLink({label}: {label: string}) {
   );
 }
 
-export async function generateMetadata(): Promise<Metadata> {
-  const {hero}=(await content()).site;
-  return {
-    title:{absolute:hero.title}, description:hero.description, alternates:{canonical:"/"},
-    openGraph:{url:"/",title:hero.title,description:hero.description,locale:"en_IN",type:"website"},
-  };
+export function generateMetadata() {
+  return pageMetadata("home");
 }
+
 export default async function HomePage(){
   const {site:{home,hero,company,categories,presence,visibility:v},products}=(await content());
   const featured=[hero.featuredA,hero.featuredB,hero.featuredC].flatMap(slug=>{
@@ -52,6 +49,7 @@ export default async function HomePage(){
   const models=hero.mode==="models" && ["heptamac","lycron-cap","macron-oil-60-ml"].every(id=>products.some(p=>p.slug===id&&!p.hidden?.photo&&!p.hidden?.name));
   const showBrands=hero.showBrands && (models || featured.length>0);
   return <div className="care">
+      <PageSchema page="home" />
     <Motion/>
     {v.hero?<Hero config={hero} name={company.name} visibility={v} hasBrands={showBrands}/>:<h1 className="sr-only">{company.name}</h1>}
     {showBrands && <FeaturedBrands heading={hero.brandTitle} featured={featured} models={models}>
@@ -105,7 +103,9 @@ export default async function HomePage(){
     </section>}
     {presence.showPresence && <section id="our-presence" className="pc-presence" aria-labelledby="presence-title">
       <h2 id="presence-title" className="mc-boundary pc-stage-heading" data-rise>
-        <Title text={presence.heading} />
+        {v.footerCompany ? <Link href="/company-info" prefetch={false} className="pc-presence-link"
+          aria-label={presence.heading+" — Company Information"}><Title text={presence.heading} /></Link>
+          : <Title text={presence.heading} />}
       </h2>
       <div className="pc-presence-map" data-rise>
         <CompanyPresence settings={presence} coverage={presence.coverage} loading="lazy" />

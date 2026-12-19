@@ -1,14 +1,10 @@
-import { CATALOGUE_SOCIAL_IMAGE } from "@/data/seo";
 import { catalogueList } from "@/lib/productSeo";
-import type { Metadata } from "next";
+import { pageMetadata, PageSchema } from "@/lib/pageMetadata";
 import Catalog from "@/components/CatalogSearchBoundary";
-import { catalog, content } from "@/lib/content";
+import { catalog } from "@/lib/content";
 
-export async function generateMetadata(): Promise<Metadata> {
-  const {catalogue, company}=(await content()).site;
-  const title=catalogue.portfolioTitle,description=catalogue.portfolioText;
-  return {title,description,alternates:{canonical:"/product-portfolio"},
-    openGraph:{siteName:company.name,locale:"en_IN",type:"website",url:"/product-portfolio",images:[CATALOGUE_SOCIAL_IMAGE],title:title+" | "+company.name,description}};
+export function generateMetadata() {
+  return pageMetadata("portfolio");
 }
 
 export default async function ProductPortfolioPage() {
@@ -16,6 +12,7 @@ export default async function ProductPortfolioPage() {
   const list = await catalogueList(products, false);
   return (
     <>
+      <PageSchema page="portfolio" />
       <script type="application/ld+json" dangerouslySetInnerHTML={{
         __html: JSON.stringify(list).replace(/</g, "\\u003c"),
       }} />

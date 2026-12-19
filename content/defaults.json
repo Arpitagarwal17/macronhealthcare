@@ -1455,7 +1455,7 @@
       "brandTitle": "Featured Brands",
       "view": "View all products",
       "title": "Macron Health Care | Pharmaceutical Company in India",
-      "description": "Macron Health Care is an Indian pharmaceutical company with a portfolio of branded formulations across a range of dosage forms.",
+      "description": "Since 1999, Macron Health Care has been committed to delivering quality medicines across diverse therapeutic areas, with a focus on quality and service.",
       "mode": "models",
       "featuredA": "heptamac",
       "featuredB": "lycron-cap",
@@ -1480,6 +1480,7 @@
       "careThree": "Responsible service",
       "careThreeText": "We aim to act with integrity, listen carefully and build lasting professional relationships."
     },
+    "search": { "name": "", "pages": {} },
     "presence": {
       "showPresence": true,
       "heading": "Our Presence",
@@ -1525,7 +1526,7 @@
       "portrait": "/stories/about-5-director.webp",
       "messageTitle": "A Message from the Director",
       "directorMessage": "Since 1999, our journey at Macron Health Care has been guided by a simple belief that every family deserves access to quality medicines they can trust.\n\nI am grateful to the healthcare professionals, business partners and our dedicated team who have been part of this journey. As we move forward, my commitment remains to uphold the highest standards of quality, integrity and service, while keeping the well-being of every patient at the heart of our work.",
-      "description": "Macron Health Care is an Indian pharmaceutical company established in 1999."
+      "description": "Discover our journey since 1999, our mission, values and commitment to quality and service."
     },
     "principles": {
       "title": "What guides us",
@@ -1609,11 +1610,11 @@
     },
     "catalogue": {
       "portfolioTitle": "Product Portfolio",
-      "portfolioText": "Explore Macron Health Care product photos, compositions and dosage forms. Download the latest product card and MRP list.",
+      "portfolioText": "Explore our range of tablets, capsules, syrups, injections and nutritional supplements.",
       "image": "/care/stage0.webp",
       "visualTitle": "Visual Aids",
       "visualIntro": "Select slides to present or export as a PDF or PowerPoint.",
-      "visualText": "Explore Macron Health Care visual aids and create a PDF or PowerPoint presentation."
+      "visualText": "Browse product visual aids and create downloadable PDF and PowerPoint presentations."
     },
     "visibility": {
       "hero": true,

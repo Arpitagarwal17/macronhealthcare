@@ -1,23 +1,18 @@
 import { content } from "@/lib/content";
 import PolicyCopy from "@/components/policies/PolicyCopy";
-import { COMPANY_SOCIAL_IMAGE } from "@/data/seo";
-import type { Metadata } from "next";
+import { pageMetadata, PageSchema } from "@/lib/pageMetadata";
 import Link from "next/link";
 import PolicyPage, { Email } from "@/components/policies/PolicyPage";
 
-export const metadata: Metadata = {
-  title: "Privacy Policy",
-  description: "How Macron Health Care uses your information when you visit this website or contact us, and how to make a privacy request.",
-  alternates: { canonical: "/privacy-policy" },
-  openGraph: {
-    siteName: "Macron Health Care", locale: "en_IN", type: "website",
-    images: [COMPANY_SOCIAL_IMAGE],
-    url: "/privacy-policy", title: "Privacy Policy | Macron Health Care", description: "How Macron Health Care uses your information when you visit this website or contact us, and how to make a privacy request." },
-};
+export function generateMetadata() {
+  return pageMetadata("privacy");
+}
 
 export default async function PrivacyPolicy() {
   const copy=(await content()).site.privacy;
   return (
+    <>
+    <PageSchema page="privacy" />
     <PolicyPage
       title={<>Privacy <em>policy</em></>}
       sections={[
@@ -54,5 +49,6 @@ export default async function PrivacyPolicy() {
         },
       ]}
     />
+    </>
   );
 }

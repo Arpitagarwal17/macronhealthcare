@@ -19,6 +19,7 @@ const pages=[
   ['products','Products','Package','/product-portfolio'],
   ['hero','Home page','House','/'],['about','About us','Building2','/about'],
   ['company','Contact & company','Phone','/contact'],['documents','Portfolio & PDFs','Files','/product-portfolio'],
+  ['seo','SEO & Google Search','Globe','/'],
   ['visibility','Visibility','Eye','/'],['brand','Appearance','Palette','/'],['privacy','Policies','ShieldCheck','/privacy-policy'],
   ['history','Change history','History','/'],['team','Staff access','UsersRound','/'],['account','My account','CircleUserRound','/']
 ];
@@ -68,6 +69,7 @@ const can=k=>owner()||!!db?.me?.permissions.includes(k);
 const editExisting=()=>['details','pricing','media','seo','publish'].some(can);
 const sectionRights={hero:'home',home:'home',presence:'home',categories:'home',about:'about',principles:'about',company:'company',profile:'company',documents:'documents',catalogue:'catalogue',brand:'brand',visibility:'visibility',privacy:'policies',terms:'policies',cookies:'policies'};
 function allowedPage(id){
+  if(id==='seo')return !!db?.search?.rows?.length;
   if(id==='account')return true;
   if(id==='team'||id==='invite'||id==='member'||id==='history')return owner();
   if(id==='new')return can('create');
@@ -297,6 +299,8 @@ function draw(){
   if(route==='invite')title='Add staff';
   if(active==='documents'&&!can('documents'))title='Portfolio & Visual Aids';
   if(active==='documents'&&!can('catalogue'))title='PDF downloads';
+  searchRow=route==='seo'?(db.search.rows.find(r=>r.key===slug)||db.search.rows[0]):null;
+  if(searchRow)href=searchRow.status&&searchRow.status!=='visible'?'/':searchRow.path;
   const editor=route==='edit'||route==='new';
   editing=route==='edit'?lookup(slug):null;
   if(route==='edit'&&(!editing||editing.status==='trash')){history.replaceState(null,'','#products');draw();return}
@@ -326,7 +330,7 @@ function draw(){
     </header>
     <div class="canvas">
       <div class="title">${editor?`<div class="row">${tiny('products','ArrowLeft','Back to products')}<h1>${title}</h1></div>`:`<h1>${title}</h1>`}
-      ${editor||sectionKey?`<div class="row">${editor?btn('products','X','Cancel','light cancel'):''}<button id="save" form="editor" class="btn primary">${ic('Check')} ${editor&&!editing?can('publish')?'Add product':'Save draft':'Save changes'}</button></div>`:
+      ${editor||sectionKey||searchRow?`<div class="row">${editor?btn('products','X','Cancel','light cancel'):''}<button id="save" form="editor" class="btn primary">${ic('Check')} ${editor&&!editing?can('publish')?'Add product':'Save draft':'Save changes'}</button></div>`:
        route==='team'?`<a href="#invite" class="btn primary">${ic('UserRoundPlus',19)}Add staff</a>`:active==='products'&&can('create')?`<a href="#new" class="btn primary">${ic('Plus',19)}Add product</a>`:''}</div>
       ${groups[active]?.filter(([id])=>allowedPage(id)).length>1?`<div class="tabs sections">${groups[active].filter(([id])=>allowedPage(id)).map(([id,label])=>`<a href="#${id}" ${id===route?'aria-current="page"':''}>${label}</a>`).join('')}</div>`:''}
       <div id="body"></div></div>
@@ -334,7 +338,8 @@ function draw(){
   const selectedTab=$('.tabs.sections [aria-current="page"]');
   if(selectedTab)selectedTab.parentElement.scrollLeft=Math.max(0,selectedTab.offsetLeft-selectedTab.parentElement.offsetLeft-16);
   document.title=title+' · Macron admin';
-  if(editor)productEditor();
+  if(searchRow)searchEditor();
+  else if(editor)productEditor();
   else if(sectionKey)settings();
   else if(active==='history')historyPage();
   else if(route==='account')profile();
@@ -411,7 +416,7 @@ function block(title,html,subtitle='',cls=''){
   return `<section class="surface block ${cls}"><h2>${esc(title)}</h2>${subtitle?`<p class="hint">${esc(subtitle)}</p>`:''}<div class="fields">${html}</div></section>`;
 }
 function uploadBox(name,label,kind){
-  const initial=sectionKey?sectionData[name]||'':name==='photo'?editing?.productImages?.[0]?.src||'':editing?.visualAidImage||'';
+  const initial=name==='shareImage'?searchRow.image?.src||'':sectionKey?sectionData[name]||'':name==='photo'?editing?.productImages?.[0]?.src||'':editing?.visualAidImage||'';
   const pdf=kind==='pdf';
   return `<div class="media media-${kind}" data-field="${name}" data-kind="${kind}" data-src="${esc(initial)}">
     <div class="mhead"><b>${esc(label)}</b><span>${pdf?'PDF · 32 MB':'JPG, PNG, WebP · 20 MB'}</span></div>
@@ -431,6 +436,7 @@ function paintMedia(el){
     btn('pick:'+name,'Upload','Replace','subtle')+
     (sectionKey?(pdf&&!file?view(src,'Open PDF','subtle'):'')+(file?btn('undo:'+name,'RotateCcw','Undo','subtle'):''):btn('remove:'+name,'Trash2','Remove','subtle remove')):
     (src?btn('undo:'+name,'RotateCcw','Undo removal','subtle'):'');
+  if(name==='shareImage')$('#result-image').src=current||searchRow.defaultImage.src;
   if(sectionKey==='categories')paintCategory(el);
   if(sectionKey==='brand')paintBrand(current);
 }
@@ -558,7 +564,7 @@ function productEditor(){
   const seo=`<details class="surface advanced"><summary>${ic('Globe',19)}Search & product link${ic('ChevronDown')}</summary>
     <div class="fields">${field('Product link','path',p.path,{wide:true,extra:`pattern="[a-z0-9]+(?:\\x2d[a-z0-9]+)*" ${editing?'readonly':''}`,max:80,hint:editing?'The link stays the same when you edit a product.':'Generated from the product name. You can adjust it before saving.'})}
     ${field('Search title','seoTitle',p.seoTitle,{wide:true,required:false,placeholder:'Automatic from product name and form',max:100})}
-    ${field('Search description','seoDescription',p.seoDescription,{wide:true,required:false,rows:3,placeholder:'Automatic from composition',max:220})}</div></details>`;
+    ${field('Search description','seoDescription',p.seoDescription,{wide:true,required:false,rows:3,placeholder:'Automatic from composition',max:240})}</div></details>`;
   const visibility=field('Product status','status',p.status||'visible',{wide:true,choices:[['visible','Visible on website'],['hidden','Hidden from website'],['draft','Draft']]});
 
   const showDetails=!editing||can('details'), showSeo=can('seo'), showMedia=can('media'), pub=can('publish'), pricing=can('pricing');
@@ -591,6 +597,105 @@ function productEditor(){
   }
   bindForm();
 }
+let searchRow;
+function searchEditor(){
+  const row=searchRow, page=row.group==='pages', home=row.key==='home', canChangeImage=page||can('media');
+  const kinds=[['pages','Website pages'],['products','Products'],['aids','Visual aids']];
+  const tabs=kinds.map(([group,label])=>{
+    const entries=db.search.rows.filter(r=>r.group===group);
+    if(!entries.length)return '';
+    return `<a href="#seo/${esc(entries[0].key)}" ${group===row.group?'aria-current="page"':''}>${label}<small>${entries.length}</small></a>`;
+  }).join('');
+  const pageOptions=db.search.rows.filter(r=>r.group===row.group).map(r=>[r.key,r.label+(r.status&&r.status!=='visible'?' · '+r.status:'')]);
+  const url=new URL(row.path,'https://www.macronhealthcare.com');
+  const title=page||row.customTitle?row.title:'', description=page||row.customDescription?row.description:'';
+  const textField=(name,label,text,automatic,limit,rows=0)=>{
+    const attrs=`name="${name}" id="meta-${name}" maxlength="${limit}" ${page?'required':''}
+      aria-describedby="count-${name}" placeholder="${esc(automatic)}"`;
+    return `<div class="field wide"><label for="meta-${name}">${label}</label>
+      ${rows?`<textarea ${attrs} rows="${rows}">${esc(text)}</textarea>`:`<input ${attrs} value="${esc(text)}">`}
+      <small class="length-guide" id="count-${name}"></small></div>`;
+  };
+  const preview=`<aside class="seo-preview surface">
+    <h2>Google search preview</h2>
+    <div class="serp">
+      <div class="serp-source"><img src="/favicon-48x48.png" alt="" width="30" height="30">
+        <div><p id="result-site"></p><small>${esc(url.origin+url.pathname.split('/').filter(Boolean).map(part=>'  ›  '+part).join(''))}</small></div></div>
+      <p id="result-title"></p><p id="result-copy"></p>
+    </div>
+    <p class="hint">Google may choose different text for each search.</p>
+    <h2>Social sharing preview</h2>
+    <div class="link-card">
+      <img id="result-image" alt="Sharing image" width="600" height="315">
+      <div><small>macronhealthcare.com</small><p id="share-title"></p><p id="share-copy"></p></div>
+    </div>
+    <p class="hint">WhatsApp, LinkedIn and Facebook may crop images differently.</p>
+  </aside>`;
+  $('#body').innerHTML=`<div class="seo-bar surface">
+    <div class="seo-tabs">${tabs}</div>
+    <label class="field"><select aria-label="Choose ${page?'a page':row.group==='products'?'a product':'a visual aid'}" id="seo-target">
+      ${options(pageOptions,row.key)}</select></label></div>
+    <div class="seo-layout">
+      <form id="editor" class="stack">
+        ${row.suppressed||row.status&&row.status!=='visible'?'<p class="seo-caution">Visibility settings limit what visitors can see. Saving search text will not publish hidden content.</p>':''}
+        ${block('Search appearance',
+          (home?field('Website name','siteName',db.search.name,{max:70,wide:true,hint:'Used for search and sharing across the website.'}):'')+
+          textField('title','SEO title',title,row.defaultTitle,100,2)+
+          textField('description','Meta description',description,row.defaultDescription||'',240,4)+
+          (!page?`<button type="button" class="btn subtle wide" id="auto-search">${ic('RotateCcw',16)}Use automatic text</button>`:''),
+          !page?'Leave a field blank to use the product details automatically.':'')}
+        ${canChangeImage?block('Social sharing image',uploadBox('shareImage','Sharing image','image'),
+          'Use a 1200 × 630 image for a wide preview. Leave it empty to use the default image.','sharing-upload'):''}
+        <div class="row end"><button type="button" id="reset-search" class="btn light">Reset edits</button>
+          <button type="submit" class="btn primary">${ic('Check')}Save changes</button></div>
+      </form>${preview}
+    </div>`;
+  const target=$('#seo-target');
+  target.onchange=()=>{const to=target.value;target.value=row.key;go('seo/'+to)};
+  const form=$('#editor'), fields=form.elements;
+  function refresh(){
+    const title=fields.namedItem('title').value.trim()||row.defaultTitle;
+    const description=fields.namedItem('description').value.trim()||row.defaultDescription||'';
+    $('#result-site').textContent=fields.namedItem('siteName')?.value.trim()||db.search.name;
+    $('#result-title').textContent=$('#share-title').textContent=title;
+    $('#result-copy').textContent=$('#share-copy').textContent=description;
+    for(const [key,value,guide] of [['title',title,60],['description',description,160]]){
+      const count=$('#count-'+key),length=Array.from(value).length;
+      const auto=!page&&!fields.namedItem(key).value.trim();
+      count.textContent=(auto?'Automatic · ':'')+length+' characters'+(length>guide?' · May be shortened in search':'');
+      count.classList.toggle('long',length>guide);
+    }
+  }
+  if(!page)$('#auto-search').onclick=()=>{
+    fields.namedItem('description').value=fields.namedItem('title').value='';
+    dirtyState();refresh();
+  };
+  $('#reset-search').onclick=()=>{if(!dirty)return;go('seo/'+row.key)};
+  bindForm();
+  if(!canChangeImage)$('#result-image').src=(row.image||row.defaultImage).src;
+  const titleField=fields.namedItem('title');
+  titleField.onkeydown=e=>{if(e.key==='Enter')e.preventDefault()};
+  form.addEventListener('input',()=>{
+    if(titleField.value.includes('\n'))titleField.value=titleField.value.replace(/\n+/g,' ');
+    refresh();
+  });
+  refresh();
+}
+async function saveSearch(form){
+  const row=searchRow,fields=form.elements;
+  await persist(async()=>{
+    const value={title:fields.namedItem('title').value.trim(),description:fields.namedItem('description').value.trim()};
+    if(row.key==='home')value.name=fields.namedItem('siteName').value.trim();
+    if(stash.has('shareImage')){
+      const file=stash.get('shareImage');
+      value.image=file?(await uploadFile(file,'image',row.group==='pages'?'seo-page':'seo-item')).src:'';
+    }
+    return {op:'search',key:row.key,value};
+  },()=>{
+    const y=scrollY;draw();window.scrollTo(0,y);notice('Search and sharing settings saved.');
+  });
+}
+
 function mapPanel(sw,home) {
   const switches=`<div class="map-options">
     ${sw(home?'showPresence':'showCompanyMap',home?'Show on homepage':'Show in company banner')}
@@ -961,6 +1066,7 @@ async function uploadFile(file,kind,name){
 async function save(event){
   event.preventDefault();
   const form=event.currentTarget,fields=form.elements,values=new FormData(form);
+  if(searchRow)return saveSearch(form);
   const key=sectionKey,id=editing?.slug||'';
   if(!key&&can('publish')&&can('media')&&fields.status.value==='visible'&&fields.namedItem('public-photo').checked&&!$$('.media').some(m=>stash.has(m.dataset.field)?stash.get(m.dataset.field):m.dataset.src)){
     notice('Add a product photo or visual aid, or save as a draft.',true);return;
@@ -1086,7 +1192,7 @@ window.addEventListener('beforeunload',e=>{if(dirty||busy){e.preventDefault();e.
 window.addEventListener('popstate',async()=>{
   if(!db||db.changeRequired)return;
   if(busy||dirty&&!(await ask('Discard unsaved changes?','Your last saved version will stay on the website.','Discard changes',true))){
-    history.pushState(null,'','#'+route+(editing?'/'+editing.slug:''));return;
+    history.pushState(null,'','#'+route+(searchRow?'/'+searchRow.key:editing?'/'+editing.slug:''));return;
   }
   draw();
 });

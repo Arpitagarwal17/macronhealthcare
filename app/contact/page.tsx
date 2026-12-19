@@ -1,5 +1,4 @@
-import { COMPANY_SOCIAL_IMAGE } from "@/data/seo";
-import type { Metadata } from "next";
+import { pageMetadata, PageSchema } from "@/lib/pageMetadata";
 import { ArrowUpRight } from "lucide-react";
 import { ContactIcon, MapsIcon } from "@/components/ContactIcons";
 import { companyInfo,content } from "@/lib/content";
@@ -10,16 +9,9 @@ import styles from "./contact.module.css";
 // Use the Google Maps listing for 78 SBBJ Officers Colony, not the neighbourhood centre.
 const jaipurEmbed = "https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3558.7945684495535!2d75.7470379!3d26.878267200000003!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x396db54e85a3eae7%3A0xe0799d116478de62!2sMacron%20Health%20Care!5e0!3m2!1sen!2sin!4v1797707421382!5m2!1sen!2sin";
 
-const description = "Contact Macron Health Care by phone, email or WhatsApp and find our registered office and depot.";
-export const metadata: Metadata = {
-  title: "Contact Us",
-  description,
-  alternates: { canonical: "/contact" },
-  openGraph: {
-    siteName: "Macron Health Care", locale: "en_IN", type: "website",
-    images: [COMPANY_SOCIAL_IMAGE],
-    url: "/contact", title: "Contact Macron Health Care", description },
-};
+export function generateMetadata() {
+  return pageMetadata("contact");
+}
 
 export default async function ContactPage() {
   const company=await companyInfo(),c=(await content()).site.company,v=(await content()).site.visibility;
@@ -31,6 +23,7 @@ export default async function ContactPage() {
 
   return (
     <div className="care">
+      <PageSchema page="contact" />
       <div className={`mc-boundary ${styles.contact}`}>
         <section aria-labelledby="contact-title">
           <p className="pc-kicker">{company.displayName}</p>
@@ -41,7 +34,7 @@ export default async function ContactPage() {
               <li key={label}>
                 <a href={href} rel="noopener noreferrer" target={label === "WhatsApp" ? "_blank" : undefined}>
                   <ContactIcon className={styles.symbol} channel={label} />
-                  <span><span className={styles.label}>{label}</span><span className={styles.value}>{display}</span></span>
+                  <span data-nosnippet=""><span className={styles.label}>{label}</span><span className={styles.value}>{display}</span></span>
                   <ArrowUpRight size={21} aria-hidden />
                 </a>
               </li>

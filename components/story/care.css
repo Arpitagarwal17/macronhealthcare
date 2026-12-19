@@ -200,6 +200,8 @@
   mask-image:linear-gradient(90deg,#000 15%,transparent 39% 61%,#000 85%);
   pointer-events:none;
 }
+.pc-presence-link {color:inherit;text-decoration:none}
+.pc-presence-link:focus-visible {outline:2px solid currentColor;outline-offset:5px}
 .pc-presence-map {
   width:min(96%,clamp(520px,92svh,900px));
 }

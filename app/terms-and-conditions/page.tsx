@@ -1,22 +1,17 @@
 import { content } from "@/lib/content";
 import PolicyCopy from "@/components/policies/PolicyCopy";
-import { COMPANY_SOCIAL_IMAGE } from "@/data/seo";
-import type { Metadata } from "next";
+import { pageMetadata, PageSchema } from "@/lib/pageMetadata";
 import PolicyPage, { Email } from "@/components/policies/PolicyPage";
 
-export const metadata: Metadata = {
-  title: "Terms & Conditions",
-  description: "Terms for using Macron Health Care’s website, product information and downloads.",
-  alternates: { canonical: "/terms-and-conditions" },
-  openGraph: {
-    siteName: "Macron Health Care", locale: "en_IN", type: "website",
-    images: [COMPANY_SOCIAL_IMAGE],
-    url: "/terms-and-conditions", title: "Terms & Conditions | Macron Health Care", description: "Terms for using Macron Health Care’s website, product information and downloads." },
-};
+export function generateMetadata() {
+  return pageMetadata("terms");
+}
 
 export default async function Terms() {
   const copy=(await content()).site.terms;
   return (
+    <>
+    <PageSchema page="terms" />
     <PolicyPage
       title={<>Terms &amp; <em>conditions</em></>}
       sections={[
@@ -50,5 +45,6 @@ export default async function Terms() {
         },
       ]}
     />
+    </>
   );
 }

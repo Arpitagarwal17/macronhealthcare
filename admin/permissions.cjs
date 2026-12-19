@@ -5,7 +5,7 @@ const groups=[
   {title:'Products',fields:{
     create:'Add products as drafts',details:'Edit product details',media:'Photos and visual aids',pricing:'MRP, pack size and GST',publish:'Publish, hide and show details',trash:'Delete and restore products',seo:'Product search titles and descriptions'
   }},
-  {title:'Website',fields:{home:'Home page, categories and Our Presence',about:'About us',company:'Contact and company details',documents:'Product and MRP PDFs',catalogue:'Portfolio and Visual Aids pages',brand:'Appearance and menus',visibility:'Website visibility',policies:'Privacy, terms and cookies'}}
+  {title:'Website',fields:{siteSeo:'Website SEO, site name and sharing images',home:'Home page, categories and Our Presence',about:'About us',company:'Contact and company details',documents:'Product and MRP PDFs',catalogue:'Portfolio and Visual Aids pages',brand:'Appearance and menus',visibility:'Website visibility',policies:'Privacy, terms and cookies'}}
 ];
 const sections={hero:'home',home:'home',presence:'home',categories:'home',about:'about',principles:'about',company:'company',profile:'company',brand:'brand',visibility:'visibility',documents:'documents',catalogue:'catalogue',privacy:'policies',terms:'policies',cookies:'policies'};
 const keys=groups.flatMap(g=>Object.keys(g.fields));
@@ -46,6 +46,12 @@ function authorize(u,cmd,state){
   if(isOwner(u))return;
   switch(cmd.op){
     case 'product':return productCheck(u,cmd,state);
+    case 'search':{
+      const page=Object.hasOwn(require('../lib/search.cjs').pages,cmd.key);
+      check(allows(u,page?'siteSeo':'seo'));
+      if(!page && cmd.value && Object.hasOwn(cmd.value,'image'))check(allows(u,'media'));
+      return;
+    }
     case 'section':{
       check(Object.hasOwn(sections,cmd.key)&&allows(u,sections[cmd.key]));
       return;
@@ -61,7 +67,10 @@ function canUpload(u,kind,name){
     case 'photo':case 'aid':return allows(u,'media');
     case 'pdf':return allows(u,'documents');
     case 'logo':return allows(u,'brand');
-    case 'image':return allows(u,sections[String(name).split('-')[0]]);
+    case 'image':
+      if(name==='seo-page')return allows(u,'siteSeo');
+      if(name==='seo-item')return allows(u,'seo')&&allows(u,'media');
+      return allows(u,sections[String(name).split('-')[0]]);
     default:return false;
   }
 }
@@ -75,10 +84,13 @@ function filterView(view,u){
   const canSeeProducts=Object.keys(groups[0].fields).some(k=>allows(u,k));
   const products=canSeeProducts?view.products.filter(p=>p.status!=='trash'||allows(u,'trash')).map(p=>{
     const item={...p};if(!allows(u,'pricing'))delete item.retail;
-    if(!allows(u,'seo')){delete item.seoTitle;delete item.seoDescription}
+    if(!allows(u,'seo')){delete item.seoTitle;delete item.seoDescription;delete item.seoImage;
+      delete item.aidSeoTitle;delete item.aidSeoDescription;delete item.aidSeoImage}
     return item;
   }):allows(u,'home')?view.products.filter(p=>p.status==='visible').map(({slug,brandName,dosageForm,status})=>({slug,brandName,dosageForm,status})):[];
-  return {site,original,products,
+  const search=allows(u,'siteSeo')||allows(u,'seo')?{name:view.search.name,
+    rows:view.search.rows.filter(r=>allows(u,r.group==='pages'?'siteSeo':'seo'))}:undefined;
+  return {site,original,products,search,
     mapRegions:allows(u,'home')?view.mapRegions:undefined,
     mapPreview:!allows(u,'home')&&allows(u,'company')
       ?require('./presence.js').presenceLayout(view.mapRegions,view.site.presence.coverage):undefined,

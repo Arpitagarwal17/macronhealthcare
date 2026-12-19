@@ -20,10 +20,10 @@ export default async function Footer(){
           </Link>}
           <address className="mc-foot-contact">
             {v.footerPhone&&<a href={company.contactLinks.phone.href}>
-              <ContactIcon channel="Phone" />{company.contactLinks.phone.display}
+              <ContactIcon channel="Phone" /><span data-nosnippet="">{company.contactLinks.phone.display}</span>
             </a>}
             {v.footerEmail&&<a href={company.contactLinks.email.href}>
-              <ContactIcon channel="Email" />{company.contactLinks.email.display}
+              <ContactIcon channel="Email" /><span data-nosnippet="">{company.contactLinks.email.display}</span>
             </a>}
           </address>
         </div>
@@ -36,7 +36,7 @@ export default async function Footer(){
         </nav>}
         {(v.footerProducts||v.footerVisual&&v.aid||v.cardPDF||v.mrpPDF)&&<nav aria-label="Resources">
           <h2>{headingText(brand.resources)}</h2>
-          {v.footerProducts&&<Link href="/product-portfolio">{brand.products}</Link>}
+          {v.footerProducts&&<Link href="/product-portfolio">{brand.products==="Products"?"Product Portfolio":brand.products}</Link>}
           {v.footerVisual&&v.aid&&<Link href="/doctor-presentation">{brand.visual}</Link>}
           {v.cardPDF&&<a href={productDownloads.productCard.href} download={productDownloads.productCard.fileName}>
             {productDownloads.productCard.label} <Download aria-hidden size={15}/>

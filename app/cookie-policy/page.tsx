@@ -1,23 +1,18 @@
 import { content } from "@/lib/content";
 import PolicyCopy from "@/components/policies/PolicyCopy";
-import { COMPANY_SOCIAL_IMAGE } from "@/data/seo";
-import type { Metadata } from "next";
+import { pageMetadata, PageSchema } from "@/lib/pageMetadata";
 import PolicyPage from "@/components/policies/PolicyPage";
 import { StorageSummary } from "@/components/StoragePreferences";
 
-export const metadata: Metadata = {
-  title: "Cookie Policy",
-  description: "How Macron Health Care uses browser storage and how to manage your preferences or clear saved data.",
-  alternates: { canonical: "/cookie-policy" },
-  openGraph: {
-    siteName: "Macron Health Care", locale: "en_IN", type: "website",
-    images: [COMPANY_SOCIAL_IMAGE],
-    url: "/cookie-policy", title: "Cookie Policy | Macron Health Care", description: "How Macron Health Care uses browser storage and how to manage your preferences or clear saved data." },
-};
+export function generateMetadata() {
+  return pageMetadata("cookies");
+}
 
 export default async function CookiePolicy() {
   const copy=(await content()).site.cookies;
   return (
+    <>
+    <PageSchema page="cookies" />
     <PolicyPage
       title={<>Cookie <em>policy</em></>}
       sections={[
@@ -47,5 +42,6 @@ export default async function CookiePolicy() {
         },
       ]}
     />
+    </>
   );
 }

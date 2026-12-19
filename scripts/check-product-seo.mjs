@@ -5,6 +5,10 @@
  * node scripts/check-product-seo.mjs
  * node scripts/check-product-seo.mjs --mode release --report ../care-studio/audit-release.json
  *
+ * Optional --published-photos FILE supplies a reviewed JSON mapping from product
+ * path to an admin-uploaded /media/...jpg path. Validate those photos against
+ * the live bytes before comparing HTML, social cards, schema and sitemap.
+ *
  * This checks discoverability and faithful product information. It does not
  * predict rankings or claim eligibility for shopping/product rich results.
  */
@@ -18,8 +22,8 @@ const options = new Map();
 for (let index = 2; index < process.argv.length; index += 2) {
   const key = process.argv[index];
   const value = process.argv[index + 1];
-  if (!["--base-url", "--report", "--mode"].includes(key) || !value) {
-    throw new Error("Usage: node scripts/check-product-seo.mjs [--mode preview|release] [--base-url URL] [--report PATH]");
+  if (!["--base-url", "--report", "--mode", "--published-photos"].includes(key) || !value) {
+    throw new Error("Usage: node scripts/check-product-seo.mjs [--mode preview|release] [--base-url URL] [--report PATH] [--published-photos FILE]");
   }
   options.set(key, value);
 }
@@ -39,6 +43,23 @@ const { outputText: urls } = ts.transpileModule(await readFile(path.join(root, "
   compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
 });
 const { productSlug } = await import("data:text/javascript;base64," + Buffer.from(urls).toString("base64"));
+const published = new Set();
+if (options.has("--published-photos")) {
+  if (!baseUrl) throw Error("Published photos require --base-url");
+  const overrides = JSON.parse(await readFile(options.get("--published-photos"),"utf8"));
+  const {default:sharp} = await import("sharp");
+  for (const [slug, src] of Object.entries(overrides)) {
+    const product = products.find(p => productSlug(p.slug) === slug);
+    if (!product || typeof src !== "string" || !/^\/media\/[a-f0-9]{32}\/[a-z0-9-]+\.jpg$/.test(src)
+        || !src.endsWith("/"+slug+".jpg")) throw Error("Invalid published photo for "+slug);
+    const res = await fetch(new URL(src,baseUrl), {redirect:"error"});
+    if (!res.ok || !res.headers.get("content-type")?.includes("image/jpeg")) throw Error("Missing JPEG "+src);
+    const meta = await sharp(Buffer.from(await res.arrayBuffer())).metadata();
+    if (meta.format!=="jpeg" || !meta.width || !meta.height) throw Error("Invalid image "+src);
+    product.productImages = [{src,width:meta.width,height:meta.height}];
+    published.add(src);
+  }
+}
 const failures = [];
 let assertions = 0;
 let visualAidPagesAudited = 0;
@@ -151,6 +172,7 @@ async function auditProduct(product) {
     check(page.title.includes(product.brandName), route, "Title omits the product brand");
     check(/Macron Health\s*Care/i.test(page.title), route, "Title omits Macron Health Care");
     check(description.includes(product.brandName), route, "Description omits the product brand");
+    check(page.meta("og:site_name")[0] === "Macron Health Care", route, "Incorrect site name");
     check(!/\.\.\.|…/.test(description), route, "Description contains an artificially truncated fragment");
     check(page.h1s.length === 1 && page.h1s[0].includes(product.brandName), route, "Expected one visible H1 identifying this product");
     check(page.text.includes(product.dosageForm), route, "Dosage form is missing from server-rendered content");
@@ -186,7 +208,7 @@ async function auditProduct(product) {
       const photoUrl = absolute(photo.src);
       check(imageUrls.includes(photoUrl), route, `Structured data omits supplied product photo ${photo.src}`);
       check(page.meta("og:image").includes(photoUrl), route, `Social metadata omits supplied product photo ${photo.src}`);
-      const exists = await stat(path.join(root, "public", photo.src)).then((item) => item.isFile()).catch(() => false);
+      const exists = published.has(photo.src) || await stat(path.join(root, "public", photo.src)).then((item) => item.isFile()).catch(() => false);
       check(exists, route, `Product photo file does not exist: ${photo.src}`);
     }
     if (product.productImages?.length) {
@@ -203,7 +225,7 @@ async function auditProduct(product) {
     const slug = productSlug(product.slug);
     const photo = product.productImages?.[0];
     check(/^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug) && slug.replaceAll("-","").startsWith(brandKey(product.brandName)), route, "Product slug does not match brand");
-    if (photo) check(photo.src === "/product-photos/" + slug + ".jpg", route, "Product photo filename");
+    if (photo) check(published.has(photo.src) || photo.src === "/product-photos/" + slug + ".jpg", route, "Product photo filename");
     check(product.visualAidImage === "/visual-aids/" + slug + "-visual-aid.jpg", route, "Visual aid filename");
     check(imageUrls[0] === absolute(photo?.src ?? product.visualAidImage), route, "Incorrect product image");
     check(page.images.some(image => image.src === product.visualAidImage), route, "Visual aid missing from product page");
@@ -213,6 +235,10 @@ async function auditProduct(product) {
       const full = absolute(img);
       const pageEntity = document.nodes.find(n => hasType(n,"WebPage"));
       const node = document.nodes.find(n => hasType(n,"ImageObject") && n["@id"] === ref(pageEntity?.primaryImageOfPage));
+      for (const prefix of ["og","twitter"]) {
+        check(document.meta(prefix+":title")[0]===document.title, subroute, "Incorrect "+prefix+" title");
+        check(document.meta(prefix+":description")[0]===document.meta("description")[0], subroute, "Incorrect "+prefix+" description");
+      }
       check(document.meta("og:url")[0] === absolute(subroute),subroute,"Incorrect og:url");
       check(document.meta("og:image")[0] === full && document.meta("twitter:image")[0] === full, subroute, "Wrong shared image");
       check(document.meta("og:image:alt")[0]?.includes(product.brandName) && document.meta("twitter:image:alt")[0]?.includes(product.brandName), subroute, "Missing social alt");

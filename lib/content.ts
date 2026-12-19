@@ -31,7 +31,13 @@ function publicProduct({retail,...product}: Product,v:Site["visibility"]): Produ
   if(hide.seo||hide.composition||hide.form||hide.name){
     delete product.seoTitle;
     delete product.seoDescription;
+    delete product.seoImage;
+    delete product.aidSeoTitle;
+    delete product.aidSeoDescription;
+    delete product.aidSeoImage;
   }
+  if (hide.photo) delete product.seoImage;
+  if (hide.aid) delete product.aidSeoImage;
   if(hide.photo)product.productImages=[];
   else if(hide.name||hide.form)product.productImages=product.productImages?.map(p=>({...p,label:product.brandName}));
   if(hide.aid){

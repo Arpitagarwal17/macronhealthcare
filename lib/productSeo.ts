@@ -1,11 +1,12 @@
 import { retailFacts } from "@/data/retailFacts";
 import type { Metadata } from "next";
 import { content } from "@/lib/content";
-import { getProductDisplayName, getProductImageAlt, splitComposition } from "@/data/productMeta";
+import { getProductDisplayName, getProductImageAlt } from "@/data/productMeta";
 import { getProductCategory, productCategories } from "@/data/productCategories";
 import type { Product } from "@/data/products";
 import { productSlug, thumbnailUrl } from "@/data/productUrls";
 import { absoluteUrl } from "@/data/seo";
+import { search, socialMetadata } from "./pageMetadata";
 
 /** All routes and image metadata share the same canonical brand and source assets. */
 async function details(product: Product, visual = false) {
@@ -21,50 +22,16 @@ async function details(product: Product, visual = false) {
     alt: getProductImageAlt(product, !photo),
     type: "image/jpeg",
   };
-  const title = !visual && product.seoTitle ? product.seoTitle : visual
-    ? `${name} visual aid | ${(await content()).site.company.name}`
-    : `${name}${product.composition?" – Composition":""} | ${(await content()).site.company.name}`;
-  return { url, aidUrl, name, image, title, description: (!visual && product.seoDescription) || await getProductDescription(product, visual) };
-}
-
-/** Never shorten an ingredient name, remove a per-volume qualifier or split a strength. */
-export async function getProductDescription(product: Product, visual = false) {
-  const label = getProductDisplayName(product) + (visual ? " visual aid" : "");
-  if(!product.composition)return label+" | "+(await content()).site.company.name;
-  const composition = product.composition.replace(/\.$/, "");
-  const prefix = /^(each |per )/i.test(composition) ? "" : "Composition: ";
-  const full = `${label}. ${prefix}${composition}. Marketed by ${(await content()).site.company.name}.`;
-  if (full.length <= 165) return full;
-  const summarySource = composition.replace(/^.*?\.\s+(?=Each \d+ g sachet contains)/, "");
-  const lead = /^(each |per )/i.test(summarySource) ? `${label}. ` : `${label}. Composition includes `;
-  const tail = ". See the full formulation.";
-  const selected: string[] = [];
-  for (const item of splitComposition(summarySource)) {
-    if ((lead + [...selected, item].join(" + ") + tail).length > 165) break;
-    selected.push(item);
-  }
-  if (!selected.length) return `${label}. See the complete composition, ingredient strengths and product information from ${(await content()).site.company.name}.`;
-  const summary = selected.join(" + ").replace(/\.$/, "");
-  return lead + summary + tail;
+  const {site} = await content();
+  const {title,description} = search.productEntry(site,product,visual);
+  return {url,aidUrl,name,image,title,description};
 }
 
 export async function getProductMetadata(product: Product, visual = false): Promise<Metadata> {
-  const { url, aidUrl, image, title, description } = await details(product, visual);
-  return {
-    title: { absolute: title },
-    description,
-    // The separate presentation displays the same formulation, with a different main image.
-    alternates: { canonical: url },
-    openGraph: {
-      title, description, url: visual ? aidUrl : url,
-      siteName: (await content()).site.company.name,
-      locale: "en_IN", type: "website", images: image.url?[image]:[],
-    },
-    twitter: {
-      card: "summary_large_image", title, description,
-      images: image.url?[{ url: image.url, alt: image.alt }]:[],
-    },
-  };
+  const {site} = await content();
+  const row = search.productEntry(site,product,visual);
+  // The visual aid has a distinct share URL, with the product page canonical for indexing.
+  return socialMetadata(row,site,absoluteUrl("/product-portfolio/" + productSlug(product.slug)));
 }
 
 async function imageNode(product: Product, visual: boolean) {

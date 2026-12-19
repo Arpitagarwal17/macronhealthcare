@@ -16,20 +16,19 @@ import "@/components/story/brand.css";
 import NativeBackButton from "@/components/NativeBackButton";
 
 import {
-  HOME_DESCRIPTION,
-  HOME_TITLE,
-  OG_DESCRIPTION,
-  OG_TITLE,
   PUBLIC_SEO,
   SITE_URL,
   absoluteUrl,
 } from "@/data/seo";
 
+import { search } from "@/lib/pageMetadata";
+
 export async function generateMetadata(): Promise<Metadata> {
-  const company=await companyInfo(),{hero}=(await content()).site;
+  const {site}=await content(),{hero}=site;
+  const company=await companyInfo(), siteName=search.siteName(site);
   return {
   metadataBase: new URL(SITE_URL),
-  applicationName: company.displayName,
+  applicationName: siteName,
   referrer: "no-referrer",
   title: {
     default: hero.title,
@@ -44,7 +43,7 @@ export async function generateMetadata(): Promise<Metadata> {
     url: "/",
     title: hero.title,
     description: hero.description,
-    siteName: company.displayName,
+    siteName,
     type: "website",
     locale: "en_IN",
   },
@@ -92,15 +91,15 @@ export default async function RootLayout({
     .filter(p => !p.hidden?.name && p.brandName.trim())
     .map(p => ({ name: p.brandName, form: p.dosageForm, slug: productSlug(p.slug) }))
     .sort((a, b) => a.name.localeCompare(b.name, "en", { numeric: true, sensitivity: "base" })) : [];
+  const siteName=search.siteName(site);
   const structuredData = {
-  "@context": "https://schema.org",
   "@type": "Organization",
   "@id": absoluteUrl("/#organization"),
   name: company.displayName,
   alternateName: company.displayName==="Macron Health Care"?"Macron Healthcare":undefined,
   legalName: company.name,
   url: absoluteUrl("/"),
-  logo: absoluteUrl(brand.logo),
+  logo: { "@type": "ImageObject", "@id": absoluteUrl("/#logo"), url: absoluteUrl(brand.logo) },
   image: absoluteUrl(brand.logo),
   description: site.hero.description,
   slogan: v.tagline?company.tagline:undefined,
@@ -148,8 +147,10 @@ export default async function RootLayout({
                   "@type": "WebSite",
                   "@id": absoluteUrl("/#website"),
                   url: absoluteUrl("/"),
-                  name: company.displayName,
-                  alternateName: company.displayName==="Macron Health Care"?"Macron Healthcare":undefined,
+                  name: siteName,
+                  alternateName: siteName!==company.displayName?company.displayName:siteName==="Macron Health Care"?"Macron Healthcare":undefined,
+                  description: site.hero.description,
+                  about: { "@id": absoluteUrl("/#organization") },
                   inLanguage: "en-IN",
                   publisher: { "@id": absoluteUrl("/#organization") },
                 },

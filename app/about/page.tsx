@@ -1,5 +1,4 @@
-import { COMPANY_SOCIAL_IMAGE } from "@/data/seo";
-import type {Metadata} from "next";
+import { pageMetadata, PageSchema } from "@/lib/pageMetadata";
 import Link from "next/link";
 import {ArrowDown} from "lucide-react";
 import {companyInfo,content} from "@/lib/content";
@@ -9,15 +8,15 @@ import Motion from "@/components/story/Motion";
 import Principles from "@/components/story/Principles";
 import "@/components/story/care.css";
 
-export async function generateMetadata(): Promise<Metadata> {
-  const {about,company}=(await content()).site;
-  return {title:"About Us", description:about.description,alternates:{canonical:"/about"},
-    openGraph:{url:"/about",title:"About Us | "+company.name,description:about.description,images:[COMPANY_SOCIAL_IMAGE]}};
+export function generateMetadata() {
+  return pageMetadata("about");
 }
+
 export default async function AboutUs(){
   const company=await companyInfo(), {about,principles,company:c,visibility:v}=(await content()).site;
   const paragraphs = about.directorMessage.trim().split(/\n\s*\n/);
   return <div className="care">
+      <PageSchema page="about" />
     <Motion/>
     {v.aboutHero?<section className="pc-about-hero" aria-labelledby="company-name">
       <picture className="pc-about-img">

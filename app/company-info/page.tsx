@@ -1,23 +1,10 @@
-import { COMPANY_SOCIAL_IMAGE } from "@/data/seo";
-import type { Metadata } from "next";
+import { pageMetadata, PageSchema } from "@/lib/pageMetadata";
 import CompanyInfoContent from "@/components/CompanyInfoContent";
 
-const DESCRIPTION =
-  "Meet the director of Macron Health Care, explore our product range and find contact details for our Jaipur depot and Ahmedabad office.";
-
-export const metadata: Metadata = {
-  title: "Company Information",
-  description: DESCRIPTION,
-  alternates: { canonical: "/company-info" },
-  openGraph: {
-    siteName: "Macron Health Care", locale: "en_IN", type: "website",
-    images: [COMPANY_SOCIAL_IMAGE],
-    url: "/company-info",
-    title: "Company Information | Macron Health Care",
-    description: DESCRIPTION,
-  },
-};
+export function generateMetadata() {
+  return pageMetadata("company");
+}
 
 export default function CompanyInfoPage() {
-  return <CompanyInfoContent />;
+  return <><PageSchema page="company" /><CompanyInfoContent /></>;
 }

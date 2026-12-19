@@ -79,7 +79,7 @@ export default async function CompanyInfoContent() {
 
         <div className={styles.directory}>
           {channels.length > 0 && (
-            <section aria-labelledby="company-contact">
+            <section data-nosnippet="" aria-labelledby="company-contact">
               <h2 id="company-contact">{headingText(profile.channelsTitle)}</h2>
               <ul className={styles.channels}>
                 {channels.map(({ label, image, href, display }) => (

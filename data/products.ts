@@ -18,6 +18,10 @@ export type Product = {
   updated?: string;
   seoTitle?: string;
   seoDescription?: string;
+  seoImage?: Omit<ProductPhoto, "label">;
+  aidSeoTitle?: string;
+  aidSeoDescription?: string;
+  aidSeoImage?: Omit<ProductPhoto, "label">;
   brandName: string;
   composition: string;
   dosageForm: string;

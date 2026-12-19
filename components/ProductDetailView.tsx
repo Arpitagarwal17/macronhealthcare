@@ -46,7 +46,7 @@ export default async function ProductDetailView({
       preview={photo ? { thumb:thumbnailUrl(product,true), src: product.visualAidImage, width: product.visualAidWidth, alt: getProductImageAlt(product) } : undefined} />
   );
   const actions = showActions && (
-    <div className={styles.actions}>
+    <div className={styles.actions} data-nosnippet="">
       {portfolio && counterpart}
       <ProductDetailActions key={`${routeBase}/${product.slug}`} product={product}
         showBasketAction={showBasketAction} imageKind={photo ? "product image" : "visual aid"} />
@@ -68,13 +68,13 @@ export default async function ProductDetailView({
               {previousProduct && (
                 <ProductContextLink routeBase={routeBase} slug={previousProduct.slug}
                   title={previousProduct.brandName} aria-label={`Previous, ${previousProduct.brandName}`}>
-                  <ArrowLeft size={18} aria-hidden/><span>Previous</span>
+                  <ArrowLeft size={18} aria-hidden/><span data-nosnippet="">Previous</span>
                 </ProductContextLink>
               )}
               {nextProduct && (
                 <ProductContextLink routeBase={routeBase} slug={nextProduct.slug}
                   title={nextProduct.brandName} aria-label={`Next, ${nextProduct.brandName}`}>
-                  <span>Next</span><ArrowRight size={18} aria-hidden/>
+                  <span data-nosnippet="">Next</span><ArrowRight size={18} aria-hidden/>
                 </ProductContextLink>
               )}
             </nav>
