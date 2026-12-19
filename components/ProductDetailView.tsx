@@ -37,6 +37,24 @@ export default async function ProductDetailView({
   const visualFallback = portfolio && !photo && hasImage;
   const showActions=showBasketAction||!product.hidden?.enquiry||(hasImage&&!product.hidden?.download)||!!product.visualAidImage;
   const fullName = getProductDisplayName(product);
+  // Long formulas need the full height beside the photo. Keep the same
+  // controls and links, but give them a row under both panels.
+  const extended = hasImage && ingredients.length >= 5;
+  const counterpart = product.visualAidImage && (
+    <ProductCounterpartLink routeBase={routeBase} slug={product.slug}
+      preview={photo ? { thumb:thumbnailUrl(product,true), src: product.visualAidImage, width: product.visualAidWidth, alt: getProductImageAlt(product) } : undefined} />
+  );
+  const actions = showActions && (
+    <div className={styles.actions}>
+      {portfolio && counterpart}
+      <ProductDetailActions key={`${routeBase}/${product.slug}`} product={product}
+        showBasketAction={showBasketAction} imageKind={photo ? "product image" : "visual aid"} />
+      {!portfolio && counterpart}
+    </div>
+  );
+  const marketer = !product.hidden?.marketer && (
+    <p className={styles.marketer}>Marketed by <Link href="/company-info">{company.displayName}</Link></p>
+  );
 
   return (
     <article id={portfolio ? "product" : "visual-aid"} className={styles.page}>
@@ -68,7 +86,8 @@ export default async function ProductDetailView({
         </div>
       </header>
       <div className={`mc-boundary ${styles.content}`}>
-        <div className={styles.split} data-no-image={!hasImage}>
+        <div className={`${styles.split}${extended ? " " + styles.extended : ""}`}
+          data-no-image={!hasImage} data-columns={ingredients.length >= 12 ? 2 : 1}>
           {hasImage && <figure className={styles.visual}>
             <ZoomableVisualAid key={product.slug}
               src={photo?.src ?? product.visualAidImage}
@@ -82,21 +101,22 @@ export default async function ProductDetailView({
             {visualFallback && <figcaption>Visual aid for {product.brandName}</figcaption>}
           </figure>}
           <section className={styles.info} aria-label="Product information">
-            {product.composition && <div id="composition">
+            {product.composition && <div id="composition" className={styles.formula}>
               <h2 id="formula-title">Composition</h2>
               <ul>
-                {ingredients.map((ingredient,index) => <li key={index}>{ingredient}</li>)}
+                {ingredients.map((ingredient,index) => (
+                  <li key={index} className={index === 0 && ingredient.includes(":") ? styles.intro : undefined}>
+                    {ingredient}
+                  </li>
+                ))}
               </ul>
             </div>}
             {portfolio && <RetailFacts product={product}/>}
-            {showActions && <div className={styles.actions}>
-              <ProductDetailActions key={`${routeBase}/${product.slug}`} product={product}
-                showBasketAction={showBasketAction} imageKind={photo ? "product image" : "visual aid"} />
-              {product.visualAidImage && <ProductCounterpartLink routeBase={routeBase} slug={product.slug}
-                preview={photo ? { thumb:thumbnailUrl(product,true), src: product.visualAidImage, width: product.visualAidWidth, alt: getProductImageAlt(product) } : undefined} />}
-            </div>}
-            {!product.hidden?.marketer && <p>Marketed by <Link href="/company-info">{company.displayName}</Link></p>}
+            {!extended && <>{actions}{marketer}</>}
           </section>
+          {extended && (actions || marketer) && (
+            <div className={styles.toolbar}>{actions}{marketer}</div>
+          )}
         </div>
         {!product.hidden?.related && relatedProducts.length > 0 && (
           <section className={styles.related}>

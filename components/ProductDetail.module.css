@@ -24,19 +24,21 @@ h1.title {font-size:clamp(45px,4.15vw,67px);letter-spacing:-.037em;line-height:1
 .title span,.title em{font-style:normal;color:var(--mc-mint)}
 .title span {letter-spacing:-.012em;font-size:clamp(17px,1.65vw,24px);font-weight:530;line-height:1.2}
 .content {margin-top:calc(-1 * var(--lift));padding-bottom:clamp(58px,6vw,102px)}
-.split {display:grid;grid-template-columns:minmax(0,1.88fr) minmax(326px,1fr);align-items:start;gap:clamp(22px,2.3vw,38px)}
-.visual>button,.info,.related a {
+.split {display:grid;grid-template-columns:minmax(0,1.88fr) minmax(326px,1fr);gap:clamp(22px,2.3vw,38px)}
+.visual>button,.info,.related a,.extended {
   border-radius:22px;border:1px solid #d4e5f3;background:#fff;
   box-shadow:0 12px 34px -12px #0c37661c,0 3px 6px #183f6805;
 }
-.visual>button {animation:rise .51s .04s var(--mc-ease) backwards}
+.visual {display:flex;flex-direction:column;min-width:0}
+.visual>button {flex:auto;min-height:0;animation:rise .51s .04s var(--mc-ease) backwards}
 .visual>button>span {width:40px;height:40px;color:var(--mc-blue);border-radius:50%}
 .visual [role=dialog] {z-index:2000;animation:appear .22s ease-out}
 .visual figcaption {color:#45607b;font-size:15px;line-height:1.35;margin:12px 0 0 4px}
-.info{position:relative;padding:clamp(24px,2.26vw,36px);animation:rise .54s .1s var(--mc-ease) backwards}
+.info{position:relative;display:flex;flex-direction:column;min-width:0;padding:clamp(24px,2.26vw,36px);animation:rise .54s .1s var(--mc-ease) backwards}
+.formula{flex:auto}
 .info h2{font-size:clamp(25px,2vw,32px);letter-spacing:-.027em;font-weight:610;line-height:1.18}
 .info ul {display:grid;gap:9px;margin-top:17px}
-.info li{position:relative;padding-left:19px;font-size:16.5px;color:#3d5876;overflow-wrap:anywhere}
+.info li{position:relative;padding-left:19px;font-size:16.5px;color:#3d5876;overflow-wrap:anywhere;text-wrap:pretty}
 .info li:before {content:"";position:absolute;top:.62em;left:1px;width:7px;height:7px;background:#008e8d;border-radius:50%}
 .actions {display:grid;gap:12px;margin-top:25px;padding-top:24px;border-top:1px solid #dae7f2}
 .actions :is(a,button){font:580 16px/1.2 var(--mc-type);min-height:47px;padding-inline:14px;box-shadow:none}
@@ -44,9 +46,10 @@ h1.title {font-size:clamp(45px,4.15vw,67px);letter-spacing:-.037em;line-height:1
 .actions :global(.whatsapp-button):hover,.actions :global(.primary-button):hover {background:#006f73}
 .actions :global(.secondary-button){border-color:#cbdfef;color:var(--mc-blue)}
 .actions :global(.secondary-button):hover{background:#eff7ff;border-color:#99cde4}
-.info>p {text-align:center;margin-top:20px;color:#516783;font-size:14.5px}
-.info>p a{color:var(--mc-blue);font-weight:570}
-.info>p a:hover{text-decoration:underline}
+.marketer {color:#516783;font-size:14.5px;line-height:1.5}
+.marketer a{color:var(--mc-blue);font-weight:570}
+.marketer a:hover{text-decoration:underline}
+.info>.marketer{text-align:center;margin-top:20px}
 .related {margin-top:clamp(44px,4.2vw,76px)}
 .related h2 {font-size:clamp(30px,2.5vw,40px);font-weight:600;letter-spacing:-.03em;display:flex;align-items:center;gap:24px;line-height:1.2;margin-bottom:24px}
 .related h2:after{content:"";height:1px;flex:1;background:#c8dced}
@@ -74,6 +77,7 @@ h1.title {font-size:clamp(45px,4.15vw,67px);letter-spacing:-.037em;line-height:1
  .split{grid-template-columns:1fr;gap:20px}
  .info{padding:23px}
  .actions{grid-template-columns:1fr 1fr}
+ .actions:has(:global(.whatsapp-button)){grid-template-columns:1fr}
  .actions>div{display:contents}
  .actions>a{grid-column:1/-1}
  .row nav a {height:42px;width:42px;padding:0;justify-content:center}
@@ -87,7 +91,7 @@ h1.title {font-size:clamp(45px,4.15vw,67px);letter-spacing:-.037em;line-height:1
  .title {display:grid;gap:8px;margin-top:14px}
  .row>a{font-size:15px;gap:6px}
  .row nav{gap:7px}
- .info,.visual>button,.related a{border-radius:17px}
+ .info,.visual>button,.related a,.extended{border-radius:17px}
  .visual>button>span{width:32px;height:32px;bottom:9px;right:9px}
  .visual>button svg{width:16px;height:16px}
  .actions{grid-template-columns:1fr;gap:10px;padding-top:19px;margin-top:19px}
@@ -107,14 +111,91 @@ h1.title {font-size:clamp(45px,4.15vw,67px);letter-spacing:-.037em;line-height:1
 .info>.actions:first-child{border-top:0;margin-top:0;padding-top:0}
 .info>dl:first-child,.info>p:first-child{margin-top:0}
 
+/* A shared surface lets the actions use both columns without resizing the photo itself. */
+.split.extended {
+  position:relative;
+  grid-template-columns:minmax(0,1.7fr) minmax(374px,1fr);
+  gap:0;
+}
+.extended .visual>button,.extended .info {border:0;box-shadow:none;animation:none}
+.extended .visual>button {border-radius:21px 0 0 0}
+.extended .info {
+  background:transparent;
+  border-radius:0;
+  border-left:1px solid var(--line);
+  padding:clamp(20px,2vw,32px);
+}
+.extended .formula {display:flex;flex-direction:column}
+.extended ul {flex:auto;gap:6px 20px;align-content:space-between}
+.extended li {line-height:1.45;padding-left:16px;font-size:16px}
+.intro {grid-column:1/-1}
+.toolbar {
+  grid-column:1/-1;
+  display:flex;
+  flex-direction:row-reverse;
+  align-items:center;
+  justify-content:space-between;
+  gap:16px;
+  padding:20px clamp(20px,2vw,32px);
+  border-top:1px solid var(--line);
+}
+.toolbar .actions {margin:0;padding:0;border:0}
+.toolbar .actions>div {display:contents}
+.toolbar .actions>[role=alert] {grid-column:1/-1;flex-basis:100%}
+@media(min-width:961px) {
+  .extended[data-columns="2"] {grid-template-columns:minmax(0,1.32fr) minmax(426px,1fr)}
+  .extended[data-columns="2"] ul {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .toolbar .actions {display:flex;flex-wrap:wrap;justify-content:flex-end}
+  .toolbar .actions :is(a,button) {width:auto;padding-inline:clamp(14px,1.5vw,26px);font-size:clamp(14px,1.21vw,16px)}
+  .toolbar .marketer {margin-right:auto}
+  .toolbar .marketer a {white-space:nowrap}
+}
+@media(min-width:961px) and (max-width:1170px) {
+  .extended li {font-size:15.5px}
+  .toolbar {padding:16px}
+  .toolbar .marketer a {display:block}
+  .toolbar .actions {gap:8px}
+  .toolbar .actions :is(a,button) {padding-inline:14px}
+}
+@media(max-width:960px) {
+  .split.extended {grid-template-columns:minmax(0,1fr)}
+  .extended .visual>button {border-radius:21px 21px 0 0}
+  .extended .info {border-left:0;border-top:1px solid var(--line)}
+  .extended ul {gap:10px 22px}
+  .toolbar {flex-direction:column;align-items:stretch;text-align:center}
+}
+@media(min-width:541px) and (max-width:960px) {
+  .extended ul {grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(min-width:781px) and (max-width:960px) {
+  .toolbar .actions {display:flex;flex-wrap:wrap}
+  .toolbar .actions :is(a,button) {flex:1 1 auto;width:auto;padding-inline:10px;font-size:14px}
+}
+@media(max-width:540px){
+  .extended .visual>button {border-radius:16px 16px 0 0}
+  .extended ul {row-gap:7px}
+}
+/* Keep the fixed chat shortcut clear of the product controls while scrolling. */
+@media(min-width:781px) and (max-width:1110px){
+  :global(body:has(.mc-whatsapp)) .toolbar{padding-inline:calc(76px - 5vw)}
+  :global(body:has(.mc-whatsapp)) .info>.actions{margin-right:max(0px,51px - 5vw)}
+}
+@media(max-width:780px){
+  :global(body:has(.mc-whatsapp)) .actions{width:100%;max-width:calc(100vw - 148px);margin-inline:auto}
+  .actions :is(a,button){padding-inline:8px}
+}
+@media(max-width:365px){
+  :global(body:has(.mc-whatsapp)) .actions{max-width:calc(100vw - 126px)}
+  .actions :is(a,button){font-size:14px;padding-inline:6px}
+}
 @media (prefers-color-scheme: dark) {
   .page, .visual [role=dialog] { background:var(--background); }
-  .info, .related a, .basket :global(.surface-card) {
+  .info, .related a, .basket :global(.surface-card), .extended {
     background:var(--surface); border-color:var(--line); box-shadow:var(--shadow);
   }
   .visual>button { border-color:var(--line); box-shadow:var(--shadow); }
   .visual>button>span { color:var(--foreground); background:var(--surface); }
-  .visual figcaption, .info li, .info>p { color:var(--text-muted); }
+  .visual figcaption, .info li, .marketer { color:var(--text-muted); }
   .info li:before { background:var(--macron-teal); }
   .actions { border-color:var(--line); }
   .actions :global(.whatsapp-button), .actions :global(.primary-button) { background:var(--action); }
@@ -122,7 +203,7 @@ h1.title {font-size:clamp(45px,4.15vw,67px);letter-spacing:-.037em;line-height:1
     border-color:var(--line-strong); color:var(--macron-blue); background:var(--surface-soft);
   }
   .actions :global(.secondary-button):hover { background:var(--line); border-color:var(--macron-blue); }
-  .info>p a, .related svg { color:var(--macron-blue); }
+  .marketer a, .related svg { color:var(--macron-blue); }
   .related p { color:var(--macron-teal); }
   .related h2:after { background:var(--line); }
   .related img { background:white; border-color:var(--line); }

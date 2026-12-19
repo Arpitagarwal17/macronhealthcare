@@ -88,18 +88,6 @@ export default function ProductDetailActions({
           {isInBasket ? "Remove from basket" : "Add to basket"}
         </button>
       ) : null}
-      {!showBasketAction && !product.hidden?.enquiry ? (
-        <a
-          href={enquiryLink}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="whatsapp-button"
-          aria-label={`Enquire about ${product.brandName} on WhatsApp`}
-        >
-          <MessageCircle className="h-4 w-4" aria-hidden="true" />
-          Enquire on WhatsApp
-        </a>
-      ) : null}
       {imageSrc && !product.hidden?.download ? (
         <a
           href={imageSrc}
@@ -110,6 +98,18 @@ export default function ProductDetailActions({
         >
           <Download className="h-4 w-4" aria-hidden="true" />
           {isDownloading ? `Preparing ${imageKind}...` : downloadLabel}
+        </a>
+      ) : null}
+      {!showBasketAction && !product.hidden?.enquiry ? (
+        <a
+          href={enquiryLink}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="whatsapp-button"
+          aria-label={`Enquire about ${product.brandName} on WhatsApp`}
+        >
+          <MessageCircle className="h-4 w-4" aria-hidden="true" />
+          Enquire on WhatsApp
         </a>
       ) : null}
       {downloadError ? (
