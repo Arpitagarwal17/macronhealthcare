@@ -7,6 +7,9 @@ import { headingText } from "@/components/story/Headline";
 import "@/components/story/care.css";
 import styles from "./contact.module.css";
 
+// Use the Google Maps listing for 78 SBBJ Officers Colony, not the neighbourhood centre.
+const jaipurEmbed = "https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3558.7945684495535!2d75.7470379!3d26.878267200000003!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x396db54e85a3eae7%3A0xe0799d116478de62!2sMacron%20Health%20Care!5e0!3m2!1sen!2sin!4v1797707421382!5m2!1sen!2sin";
+
 const description = "Contact Macron Health Care by phone, email or WhatsApp and find our registered office and depot.";
 export const metadata: Metadata = {
   title: "Contact Us",
@@ -48,14 +51,25 @@ export default async function ContactPage() {
         {v.locations&&<section className={styles.locations} aria-labelledby="offices-title">
           <h2 className="pc-kicker" id="offices-title">Our locations</h2>
           {company.addresses.map(({ label, lines, city, role, map }) => {
-            const maps = "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(lines.join(" "));
+            const jaipur = map && city.trim().toLowerCase() === "jaipur";
+            const query = jaipur ? "Macron Health Care SBBJ Officers Colony Jaipur Rajasthan" : lines.join(" ");
+            const maps = "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(query);
             return <div key={label} className={styles.location}>
-              <h3>{headingText(city)}</h3>
+              <div className={styles.place}>
+                <h3>{headingText(city)}</h3>
+                {v.maps && map && <a href={maps} target="_blank" rel="noopener noreferrer"
+                    aria-label={"View on map, " + city + " (opens Google Maps in a new tab)"}>
+                  <MapsIcon /> View on map <ArrowUpRight size={16} aria-hidden />
+                </a>}
+              </div>
               <p className={styles.office}>{role}</p>
               <address>{lines.join(" ")}</address>
-              {v.maps&&map&&<a href={maps} target="_blank" rel="noopener noreferrer" aria-label={"View on map, " + city + " (opens Google Maps in a new tab)"}>
-                <MapsIcon /> View on map <ArrowUpRight size={16} aria-hidden />
-              </a>}
+              {v.maps && jaipur && <iframe
+                title="Macron Health Care, Jaipur depot on Google Maps"
+                className={styles.map} src={jaipurEmbed}
+                loading="lazy" allowFullScreen referrerPolicy="strict-origin-when-cross-origin"
+                width="600" height="320"
+              />}
             </div>;
           })}
         </section>}

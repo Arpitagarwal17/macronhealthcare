@@ -11,6 +11,8 @@ const contentSecurityPolicy = [
   "img-src 'self' data: blob:",
   "font-src 'self' data:",
   "connect-src 'self' https:",
+  // Contact also opens through client-side navigation from other pages.
+  "frame-src 'self' https://www.google.com/maps/embed",
   "worker-src 'self' blob:",
   "manifest-src 'self'",
   "object-src 'none'",
