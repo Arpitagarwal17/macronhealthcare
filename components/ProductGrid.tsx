@@ -72,20 +72,18 @@ export default function ProductGrid({ products, current, serializedSearchParams 
     if (!container || !("IntersectionObserver" in window)) return;
     const watcher = new IntersectionObserver(entries=>{
       for (const entry of entries) {
-        if(!entry.isIntersecting) continue;
         const el = entry.target as HTMLElement;
-        el.dataset.in = "true";
+        if(!entry.isIntersecting && entry.boundingClientRect.top > 0) {
+          el.dataset.in = "waiting";
+          continue;
+        }
+        el.dataset.in = el.dataset.in === "waiting" ? "true" : "visible";
         watcher.unobserve(el);
       }
     },{rootMargin:"0px 0px 42px 0px"});
     container.querySelectorAll<HTMLElement>("[data-reveal]").forEach(el=>{
       if (el.dataset.in === "true" || el.dataset.in === "visible") return;
-      if (el.getBoundingClientRect().top < window.innerHeight) {
-        el.dataset.in = "visible";
-      } else {
-        el.dataset.in = "waiting";
-        watcher.observe(el);
-      }
+      watcher.observe(el);
     });
     return ()=>watcher.disconnect();
   },[groups]);
@@ -129,7 +127,7 @@ export default function ProductGrid({ products, current, serializedSearchParams 
               {entries.map(({product},index)=>(
                 <div className={styles.reveal} data-reveal="" key={product.slug}
                   style={{"--order":index%3,"--pair":index%2} as CSSProperties}>
-                  <ProductCard product={product} aids={aids}
+                  <ProductCard product={product} aids={aids} search={serializedSearchParams}
                     isInBasket={aids && hasProduct(product.slug)}
                     onAddToBasket={addProduct} onRemoveFromBasket={removeProduct}
                     priority={sectionIndex===0 && index<3}/>

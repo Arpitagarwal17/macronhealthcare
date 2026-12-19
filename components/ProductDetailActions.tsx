@@ -106,7 +106,7 @@ export default function ProductDetailActions({
           target="_blank"
           rel="noopener noreferrer"
           className="whatsapp-button"
-          aria-label={`Enquire about ${product.brandName} on WhatsApp`}
+          aria-label={`Enquire on WhatsApp about ${product.brandName}`}
         >
           <MessageCircle className="h-4 w-4" aria-hidden="true" />
           Enquire on WhatsApp

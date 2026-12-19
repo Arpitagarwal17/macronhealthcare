@@ -1,6 +1,6 @@
 "use client";
 
-import { thumbnailUrl } from "@/data/productUrls";
+import { thumbnailSet } from "@/data/productUrls";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { ArrowLeft, ArrowRight } from "lucide-react";
@@ -67,7 +67,7 @@ function CounterpartLink({ href, routeBase, slug, preview }: CounterpartProps & 
     <Link href={href} className="secondary-button w-full">
       {preview && (
         <img alt={preview.alt} aria-hidden="true" loading="lazy" src={preview.src} width={42} height={24}
-          srcSet={`${preview.thumb} 800w, ${preview.src} ${preview.width}w`} sizes="42px" />
+          srcSet={thumbnailSet(preview.thumb) ?? `${preview.thumb} 800w, ${preview.src} ${preview.width}w`} sizes="42px" />
       )}
       {routeBase === "/product-portfolio" ? "View visual aid" : "View product"}
       <ArrowRight className="h-4 w-4" aria-hidden="true" />

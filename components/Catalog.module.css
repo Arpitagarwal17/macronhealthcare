@@ -42,7 +42,7 @@
 .search:focus-within{color:var(--mc-teal)}
 .search button{flex:none;border-radius:50%;color:var(--mc-blue);background:#eff6fc;width:34px;height:34px;display:grid;place-items:center}
 .search button:hover{background:#ddf1fc}
-.status{white-space:nowrap;color:#466680;font-size:14px;font-weight:490}
+.status{white-space:nowrap;color:#466680;font-size:14px;font-weight:490;font-variant-numeric:tabular-nums}
 .filter{position:relative;align-self:stretch;display:flex;min-width:0}
 .filter:before{content:"";background:var(--line-color);width:1px;position:absolute;inset:24% auto 24% 0}
 .trigger {
@@ -68,13 +68,14 @@
 .options button:hover{background:#f1f7fc}
 .options button[aria-checked=true]{background:#e5f7f5;color:#006d6e;font-weight:635}
 .options button:focus-visible{outline-offset:-2px}
-.results{padding-top:clamp(32px,3vw,44px)}
-.applied{display:flex;align-items:center;justify-content:space-between;margin-top:15px;gap:14px;font-weight:520;color:var(--text);font-size:15px}
+.body{--results-space:clamp(40px,3vw,44px)}
+.results{padding-top:var(--results-space)}
+.applied{display:flex;align-items:center;justify-content:space-between;min-height:var(--results-space);gap:14px;font-weight:520;color:var(--text);font-size:15px}
 .applied button,.shortcuts a,.shortcuts button,.empty button{
   display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:40px;
   font-weight:610;color:var(--mc-blue);transition:color .22s,background .22s,border-color .22s;
 }
-.applied+.results{padding-top:12px}
+.applied+.results{padding-top:0}
 .section+.section{margin-top:clamp(48px,5.2vw,80px)}
 .groupHeading,.shortcuts{display:flex;align-items:center}
 .groupHeading{gap:23px;flex-wrap:wrap;margin-bottom:clamp(19px,1.65vw,28px)}
@@ -200,12 +201,12 @@
  .actions :is(button,a){font-size:14px}
  .actions .enquiry{padding-inline:12px;gap:5px}
  .composition{font-size:14.5px}
- .applied{font-size:14px;margin-top:10px}
+ .applied{font-size:14px}
 }
 @media(max-width:650px) {
  .grid{grid-template-columns:minmax(0,1fr);gap:19px}
- .results{padding-top:24px}
- .applied+.results{padding-top:8px}
+ .body{--results-space:36px}
+ .applied button{min-height:36px}
  .groupHeading{margin-bottom:14px;gap:12px}
  .groupHeading h2{font-size:clamp(26px,6.95vw,32px)}
  .shortcuts{gap:11px;font-size:14px}

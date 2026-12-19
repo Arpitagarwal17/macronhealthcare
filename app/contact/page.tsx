@@ -54,7 +54,7 @@ export default async function ContactPage() {
               <h3>{headingText(city)}</h3>
               <p className={styles.office}>{index === 0 ? "Registered office" : "Operational depot"}</p>
               <address>{lines.join(" ")}</address>
-              {v.maps&&<a href={maps} target="_blank" rel="noopener noreferrer" aria-label={"View " + city + " on Google Maps (opens in a new tab)"}>
+              {v.maps&&<a href={maps} target="_blank" rel="noopener noreferrer" aria-label={"View on map, " + city + " (opens Google Maps in a new tab)"}>
                 <MapPin size={17} aria-hidden /> View on map <ArrowUpRight size={16} aria-hidden />
               </a>}
             </div>;

@@ -3,6 +3,7 @@ import {useEffect,useRef,useState} from "react";
 import type {PointerEvent as ReactPointerEvent} from "react";
 import {preload} from "react-dom";
 import {homeSrcSet} from "@/lib/homeImages";
+import {startWorkerStage, type StageArt as Art} from "./workerStage";
 import {packs} from "./Collection";
 
 const brands=[packs[0],packs[2],packs[1]];
@@ -15,7 +16,6 @@ const wrap=(v:number)=>((v%360)+540)%360-180;
 // The same pack appears every three positions. Take the shortest route even
 // when someone picks a different pack in the middle of a slide.
 const nearestTurn=(turn:number,which:number)=>which+3*Math.round((turn-which)/3);
-type Art={draw:(v:number,spins:number[])=>number[][];dispose:()=>void;frameDegrees?:number};
 type Factory=(canvas:HTMLCanvasElement,compact?:boolean)=>Promise<Art>;
 // Let the browser process input and paint the still between the WebGL
 // context, renderer setup and uploading the first full-resolution frame.
@@ -63,6 +63,7 @@ export default function Stage({active,run,reduce}:Props){
   const [selected,select]=useState(1);
   const [layer,setLayer]=useState<"poster"|"main"|"quick">("poster");
   const art=useRef<HTMLCanvasElement>(null);
+  const workerHost=useRef<HTMLSpanElement>(null);
   const quick=useRef<HTMLCanvasElement>(null);
   const props=useRef({active,run,reduce});
   props.current={active,run,reduce};
@@ -136,8 +137,7 @@ export default function Stage({active,run,reduce}:Props){
       if(scene)wake.current?.();
     });
     resize.observe(canvas);
-    const init=async()=>{
-      loading=true;
+    const initOnMain=async()=>{
       try{
         const gl=canvas.getContext("webgl2",{alpha:true,antialias:true,powerPreference:"high-performance"});
         // Start geometry alongside the renderer only on a WebGL-capable canvas.
@@ -155,6 +155,16 @@ export default function Stage({active,run,reduce}:Props){
         if(!stopped)await nextPaint();
         install(next,true);
       }catch{void prepareQuick()}
+    };
+    let stopWorker:(()=>void)|undefined;
+    const init=()=>{
+      loading=true;
+      stopWorker=startWorkerStage(workerHost.current!,state,next=>install(next,true),()=>{
+        if(stopped)return;
+        scene=undefined;mainReady=false;shown=false;setLayer("poster");
+        void initOnMain();
+      });
+      if(!stopWorker)void initOnMain();
     };
     let then=0;
     const rotating=[false,false,false];
@@ -242,7 +252,7 @@ export default function Stage({active,run,reduce}:Props){
     },{rootMargin:"0px 0px -2px"});
     approach.observe(canvas.closest(".pc-brands")??canvas);
     if(props.current.active)wake.current();
-    return ()=>{stopped=true;wake.current=null;cancelAnimationFrame(raf);approach.disconnect();resize.disconnect();scene?.dispose();canvas.removeEventListener("webglcontextlost",lost)};
+    return ()=>{stopped=true;wake.current=null;cancelAnimationFrame(raf);approach.disconnect();resize.disconnect();scene?.dispose();stopWorker?.();canvas.removeEventListener("webglcontextlost",lost)};
   },[state]);
 
   function clearHover(){
@@ -321,6 +331,7 @@ export default function Stage({active,run,reduce}:Props){
       </picture>}
       <canvas ref={quick} className="pc-quick" aria-hidden="true"/>
       <canvas ref={art} className="pc-main" role="img" aria-label="Hepta-Mac, Lycron and Macron Oil" />
+      <span ref={workerHost} aria-hidden="true" className="pc-render-surface" />
     </div>
     <span className="sr-only" aria-live={run?"off":"polite"}>{brands[selected].name} in front</span>
   </>

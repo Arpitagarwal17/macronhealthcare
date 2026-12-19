@@ -8,7 +8,8 @@ import {
   ProductCounterpartLink,
   ProductDetailBackLink,
 } from "./ProductNavigationLinks";
-import { thumbnailUrl } from "@/data/productUrls";
+import { thumbnailSet, thumbnailUrl } from "@/data/productUrls";
+import NearPicture from "./story/NearPicture";
 import { getProductDisplayName, getProductImageAlt, splitComposition } from "@/data/productMeta";
 import type { Product } from "@/data/products";
 import { companyInfo } from "@/lib/content";
@@ -124,10 +125,15 @@ export default async function ProductDetailView({
             <div>
               {relatedProducts.map(item => {
                 const hasPhoto = portfolio && !!item.productImages?.[0];
+                const thumbnail = thumbnailUrl(item, !hasPhoto);
                 return (
                   <ProductContextLink key={item.slug} routeBase={routeBase} slug={item.slug} prefetch={false}>
-                    {(hasPhoto||item.visualAidImage) && <img src={thumbnailUrl(item, !hasPhoto)}
-                      alt={getProductImageAlt(item, !hasPhoto)} width={800} height={450} loading="lazy" decoding="async" />}
+                    {(hasPhoto||item.visualAidImage) && <NearPicture>
+                      <img src={thumbnail} srcSet={thumbnailSet(thumbnail)}
+                        sizes="auto, (max-width:540px) 90vw, (max-width:1020px) 44vw, (max-width:1500px) 22vw, 330px"
+                        alt={getProductImageAlt(item, !hasPhoto)} width={800} height={450}
+                        fetchPriority="low" loading="lazy" decoding="async" />
+                    </NearPicture>}
                     <h3>{item.brandName}<ArrowRight size={18} aria-hidden /></h3>
                     {item.dosageForm && <p>{item.dosageForm}{portfolio && !hasPhoto && item.visualAidImage ? " · Visual aid" : ""}</p>}
                   </ProductContextLink>

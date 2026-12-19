@@ -1,4 +1,5 @@
-import { thumbnailUrl } from "@/data/productUrls";
+import { thumbnailSet, thumbnailUrl } from "@/data/productUrls";
+import { homeSrcSet } from "@/lib/homeImages";
 import type { Product } from "@/data/products";
 import { useWebsite } from "./WebsiteSettings";
 import { Title } from "./story/Headline";
@@ -29,12 +30,17 @@ export default function CatalogHeader({ current, products }: { current: CatalogM
         </div>
         <div aria-hidden className={styles.visual}>
           {(portfolio?v.cover:v.slidesCover) && (portfolio && useCover ? (
-            <img className={styles.products} src={c.image} alt="" width={1680} height={840} fetchPriority="high" />
+            <img className={styles.products} src={c.image} srcSet={homeSrcSet(c.image)}
+              sizes="(max-width:640px) 48vw, (max-width:1280px) 43vw, 550px"
+              alt="" width={1680} height={840} fetchPriority="high" />
           ) : (
             <div className={styles.deck}>
-              {covers.map(p => (
-                <img key={p.slug} src={thumbnailUrl(p, !portfolio||!p.productImages?.length)} alt="" width={800} height={450} />
-              ))}
+              {covers.map(p => {
+                const src = thumbnailUrl(p, !portfolio || !p.productImages?.length);
+                return <img key={p.slug} src={src} srcSet={thumbnailSet(src)}
+                  sizes="(max-width:950px) 27vw, (max-width:1350px) 23vw, 320px"
+                  alt="" width={800} height={450} />;
+              })}
             </div>
           ))}
         </div>

@@ -22,3 +22,12 @@ export function thumbnailUrl(id: string | import("./products").Product, visualAi
   const slug = productSlug(typeof id === "string" ? id : id.slug);
   return visualAid ? `/catalog/aids/${slug}-visual-aid.webp` : `/catalog/photos/${slug}.webp`;
 }
+
+// Only the checked-in library has these widths. Uploaded images have their
+// own thumbnail, which must always take precedence over catalogue artwork.
+export function thumbnailSet(src: string): string | undefined {
+  if (!src.startsWith("/catalog/")) return;
+  const widths = src.startsWith("/catalog/aids/") ? [160, 480] : [480];
+  return [...widths.map(width => src.replace(/\.webp$/, "-" + width + ".webp") + " " + width + "w"),
+    src + " 800w"].join(", ");
+}

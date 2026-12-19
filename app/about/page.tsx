@@ -4,6 +4,7 @@ import Link from "next/link";
 import {ArrowDown, ArrowUpRight} from "lucide-react";
 import {companyInfo,content} from "@/lib/content";
 import Headline,{headingText,Title} from "@/components/story/Headline";
+import NearPicture from "@/components/story/NearPicture";
 import Motion from "@/components/story/Motion";
 import Principles from "@/components/story/Principles";
 import "@/components/story/care.css";
@@ -28,7 +29,7 @@ export default async function AboutUs(){
           <p className="pc-lede">{about.intro}</p>
         </div>
       </div>
-      {v.story&&<div className="mc-boundary pc-about-next"><a className="pc-glass pc-down" aria-label="Continue to our story" href="#story"><ArrowDown size={21}/></a></div>}
+      {v.story&&<div className="mc-boundary pc-about-next"><Link className="pc-glass pc-down" aria-label="Continue to our story" prefetch={false} href="#story"><ArrowDown size={21}/></Link></div>}
     </section>:<h1 className="sr-only">{c.name}</h1>}
     {v.story&&<section id="story" className="pc-history" aria-labelledby="history-name">
       <div className="mc-boundary pc-history-copy" data-rise>
@@ -42,7 +43,7 @@ export default async function AboutUs(){
     {(v.mission||v.vision||v.values)&&<Principles config={principles}/>}
     {(v.leadership||v.offices)&&<section className="mc-boundary pc-board pc-pad" aria-label="Company" id="leadership">
       {v.leadership&&<div className="pc-person" data-rise>
-        {v.portrait&&<div className="pc-portrait"><img loading="lazy" src={about.portrait} width={1080} height={1350} alt={company.director}/></div>}
+        {v.portrait&&<div className="pc-portrait"><NearPicture><img loading="lazy" decoding="async" src={about.portrait} width={1080} height={1350} alt={company.director}/></NearPicture></div>}
         <div>
           <p className="pc-kicker">Leadership</p>
           <h2 id="leadership-label">{headingText(company.director)}</h2><p className="pc-body">{about.role}</p>

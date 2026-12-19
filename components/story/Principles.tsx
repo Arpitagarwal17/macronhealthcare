@@ -5,6 +5,8 @@ import type {KeyboardEvent, TouchEvent} from "react";
 import {Pause, Play} from "lucide-react";
 
 import {useWebsite} from "../WebsiteSettings";
+import NearPicture from "./NearPicture";
+import {homeSrcSet} from "@/lib/homeImages";
 import {headingText} from "./Headline";
 import type {Site} from "@/lib/content";
 export default function Principles({config:c}:{config:Site["principles"]}) {
@@ -12,7 +14,7 @@ export default function Principles({config:c}:{config:Site["principles"]}) {
   const duration=c.seconds*1000;
   const stories=(["mission","vision","values"] as const).filter(key=>v[key]).map(key=>({
     key,copy:c[key],image:c[`${key}Image`],alt:c[`${key}Alt`],
-    variants:key==="mission"&&c.missionImage==="/stories/family-terrace-1536.webp"?"/stories/family-terrace-768.webp 768w, /stories/family-terrace-1536.webp 1536w":undefined,
+    variants:key==="mission"&&c.missionImage==="/stories/family-terrace-1536.webp"?"/stories/family-terrace-768.webp 768w, /stories/family-terrace-1536.webp 1536w":homeSrcSet(c[`${key}Image`]),
   }));
   const root = useRef<HTMLElement>(null);
   const [current, setCurrent] = useState(0);
@@ -111,9 +113,9 @@ export default function Principles({config:c}:{config:Site["principles"]}) {
           onTouchCancel={() => {start.current = null}}
           onTouchEnd={swipe}>
           {stories.map((s,i) =>
-            <img key={s.key} className={"pc-guide-img pc-guide-"+s.key}
+            <NearPicture key={s.key}><img className={"pc-guide-img pc-guide-"+s.key}
               src={s.image} srcSet={s.variants} sizes="(max-width: 840px) 92vw, (max-width: 1500px) 44vw, 670px"
-              loading="lazy" decoding="async" draggable={false} alt={s.alt} aria-hidden={current!==i} />
+              loading="lazy" decoding="async" draggable={false} alt={s.alt} aria-hidden={current!==i} /></NearPicture>
           )}
           <button type="button" hidden={stories.length<2} className="pc-guide-play" aria-label={automatic ? "Pause stories" : "Play stories"}
             onClick={() => {setExpanded(true); setAutomatic(!automatic)}}>

@@ -2,12 +2,14 @@
 
 import RetailFacts from "./RetailFacts";
 import { ArrowRight, Check, ChevronDown, MessageCircle, Plus } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { memo, useEffect, useRef, useState } from "react";
 import type { Product } from "@/data/products";
 import { useEnquiry } from "./WebsiteSettings";
-import { thumbnailUrl } from "@/data/productUrls";
+import { thumbnailSet, thumbnailUrl } from "@/data/productUrls";
 import { getProductImageAlt, getProductDisplayName } from "@/data/productMeta";
-import { CatalogProductLink } from "./ProductNavigationLinks";
+import Link from "next/link";
+import { catalogueProductHref } from "@/lib/productNavigation";
+import NearPicture from "./story/NearPicture";
 import { useCatalogCardAnchor } from "./useCatalogCardAnchor";
 import styles from "./Catalog.module.css";
 
@@ -18,6 +20,7 @@ type Props = {
   onAddToBasket: (slug: string) => void;
   onRemoveFromBasket: (slug: string) => void;
   priority?: boolean;
+  search: string;
 };
 
 function Composition({ product }: { product:Product }) {
@@ -47,33 +50,36 @@ function Composition({ product }: { product:Product }) {
   );
 }
 
-export default function ProductCard({product, aids, isInBasket, onAddToBasket, onRemoveFromBasket, priority}: Props) {
+function ProductCard({product, aids, isInBasket, onAddToBasket, onRemoveFromBasket, priority, search}: Props) {
   const enquiry=useEnquiry(product.brandName);
   const anchor = useCatalogCardAnchor(product.slug);
   const routeBase = aids ? "/doctor-presentation" : "/product-portfolio";
   const photo = product.productImages?.[0];
   const useAid = aids || !photo;
-  const target = {routeBase, slug: product.slug, prefetch:false} as const;
+  const target = {href:catalogueProductHref(routeBase, product.slug, search), prefetch:false} as const;
+  const thumbnail = thumbnailUrl(product, useAid);
+  const picture = <img src={thumbnail} srcSet={thumbnailSet(thumbnail)}
+    sizes="(max-width:650px) 90vw, (max-width:1010px) 44vw, (max-width:1520px) 29vw, 425px"
+    alt={getProductImageAlt(product, useAid)} width={800} height={450}
+    loading={priority?"eager":"lazy"} fetchPriority={priority?"auto":"low"} decoding="async" />;
   const label = `View ${getProductDisplayName(product)} ${aids?"presentation":"product details"}`;
   return (
     <article {...anchor} className={styles.card} data-selected={isInBasket} data-aid={useAid}>
-      {(photo||product.visualAidImage) && <CatalogProductLink {...target} className={styles.picture} aria-label={label}>
-        <img src={thumbnailUrl(product, useAid)}
-          alt={getProductImageAlt(product, useAid)}
-          width={800} height={450} loading={priority?"eager":"lazy"} decoding="async" />
-      </CatalogProductLink>}
+      {(photo||product.visualAidImage) && <Link {...target} className={styles.picture} aria-label={label}>
+        {priority ? picture : <NearPicture>{picture}</NearPicture>}
+      </Link>}
       <div className={styles.details}>
         <div className={styles.brand}>
-          <h3><CatalogProductLink {...target}>{product.brandName}</CatalogProductLink></h3>
+          <h3><Link {...target}>{product.brandName}</Link></h3>
           {product.dosageForm&&<span>{product.dosageForm}</span>}
         </div>
         {!aids && !photo && product.visualAidImage && <p className={styles.fallback}>Visual aid</p>}
         {product.composition && <Composition product={product} />}
         {!aids && <RetailFacts product={product} compact/>}
         <div className={styles.actions}>
-          <CatalogProductLink {...target} className={styles.view}>
+          <Link {...target} className={styles.view}>
             {aids ? "View slide" : photo ? "View product" : "View details"}<ArrowRight size={18} aria-hidden/>
-          </CatalogProductLink>
+          </Link>
           {aids ? (
             <button type="button" aria-pressed={isInBasket}
               onClick={()=>isInBasket?onRemoveFromBasket(product.slug):onAddToBasket(product.slug)}>
@@ -91,3 +97,5 @@ export default function ProductCard({product, aids, isInBasket, onAddToBasket, o
     </article>
   );
 }
+
+export default memo(ProductCard);
