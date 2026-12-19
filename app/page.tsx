@@ -8,6 +8,7 @@ import {ArrowRight,ArrowUpRight} from "lucide-react";
 import Hero from "@/components/story/Hero";
 import FeaturedBrands from "@/components/story/FeaturedBrands";
 import SharedCare from "@/components/story/SharedCare";
+import CompanyPresence from "@/components/CompanyPresence";
 import Motion from "@/components/story/Motion";
 import NearPicture from "@/components/story/NearPicture";
 import {getProductCategory, productCategories, type ProductCategory} from "@/data/productCategories";
@@ -96,20 +97,24 @@ export default async function HomePage(){
         </div>
       </div>
     </section>}
-    {home.showAbout && <section className="pc-brief mc-boundary pc-pad" aria-labelledby="our-work">
-      <div className="pc-photo" data-rise>
-        <NearPicture>
-          <img src={home.aboutImage} alt={home.aboutAlt} srcSet={homeSrcSet(home.aboutImage)}
-            sizes="(max-width:840px) 96vw, (max-width:1100px) 54vw, (max-width:1526px) 44vw, 666px"
-            loading="lazy" decoding="async" fetchPriority="low" width={1536} height={1024}/>
-        </NearPicture>
-      </div>
+    {home.showAbout && <section id="about-us" className="pc-brief mc-boundary pc-pad" aria-labelledby="our-work">
       <div className="pc-brief-copy" data-rise>
         <p className="pc-kicker">About us</p>
         <h2 className="pc-display" id="our-work"><Title text={home.aboutTitle}/></h2>
         <p className="pc-body">{home.aboutCopy}</p>
         <Link className="pc-textlink" href="/about">{home.aboutLink} <ArrowRight size={19}/></Link>
       </div>
+      {home.aboutImage === "/stories/generations.webp" ? (
+        <div data-rise><CompanyPresence framed /></div>
+      ) : (
+        <div className="pc-photo" data-rise>
+          <NearPicture>
+            <img src={home.aboutImage} alt={home.aboutAlt} srcSet={homeSrcSet(home.aboutImage)}
+              sizes="(max-width:840px) 96vw, (max-width:1100px) 54vw, (max-width:1526px) 44vw, 666px"
+              loading="lazy" decoding="async" fetchPriority="low" width={1536} height={1024}/>
+          </NearPicture>
+        </div>
+      )}
     </section>}
     {home.showCare && <SharedCare />}
   </div>
