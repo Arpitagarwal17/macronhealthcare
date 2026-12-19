@@ -1,7 +1,8 @@
 "use client";
 
 import RetailFacts from "./RetailFacts";
-import { ArrowRight, Check, ChevronDown, MessageCircle, Plus } from "lucide-react";
+import WhatsAppIcon from "./WhatsAppIcon";
+import { ArrowRight, Check, ChevronDown, Plus } from "lucide-react";
 import { memo, useEffect, useRef, useState } from "react";
 import type { Product } from "@/data/products";
 import { useEnquiry } from "./WebsiteSettings";
@@ -61,7 +62,7 @@ function ProductCard({product, aids, isInBasket, onAddToBasket, onRemoveFromBask
   const picture = <img src={thumbnail} srcSet={thumbnailSet(thumbnail)}
     sizes="(max-width:650px) 90vw, (max-width:1010px) 44vw, (max-width:1520px) 29vw, 425px"
     alt={getProductImageAlt(product, useAid)} width={800} height={450}
-    loading={priority?"eager":"lazy"} fetchPriority={priority?"auto":"low"} decoding="async" />;
+    loading={priority?"eager":"lazy"} fetchPriority={priority?"high":"low"} decoding="async" />;
   const label = `View ${getProductDisplayName(product)} ${aids?"presentation":"product details"}`;
   return (
     <article {...anchor} className={styles.card} data-selected={isInBasket} data-aid={useAid}>
@@ -89,7 +90,7 @@ function ProductCard({product, aids, isInBasket, onAddToBasket, onRemoveFromBask
           ) : !product.hidden?.enquiry && (
             <a className={styles.enquiry} href={enquiry}
               target="_blank" rel="noopener noreferrer" aria-label={`Enquire about ${product.brandName} on WhatsApp`}>
-              <MessageCircle size={16} aria-hidden /> Enquire
+              <WhatsAppIcon size={18} /> Enquire
             </a>
           )}
         </div>

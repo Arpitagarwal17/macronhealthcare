@@ -1,6 +1,7 @@
 "use client";
 
-import { Download, MessageCircle, ShoppingBasket, Trash2 } from "lucide-react";
+import WhatsAppIcon from "./WhatsAppIcon";
+import { Download, ShoppingBasket, Trash2 } from "lucide-react";
 import { useState, type MouseEvent } from "react";
 import {
   fetchAndDeliverFile,
@@ -108,7 +109,7 @@ export default function ProductDetailActions({
           className="whatsapp-button"
           aria-label={`Enquire on WhatsApp about ${product.brandName}`}
         >
-          <MessageCircle className="h-4 w-4" aria-hidden="true" />
+          <WhatsAppIcon size={19} />
           Enquire on WhatsApp
         </a>
       ) : null}

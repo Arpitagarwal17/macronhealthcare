@@ -1,6 +1,7 @@
 "use client";
 
-import { ArrowUpRight, MessageCircle } from "lucide-react";
+import WhatsAppIcon from "./WhatsAppIcon";
+import { ArrowUpRight } from "lucide-react";
 import { useState } from "react";
 import type { Product } from "@/data/products";
 import { createWhatsAppLink } from "@/data/company";
@@ -77,7 +78,7 @@ export default function PortfolioProductCard({ product }: { product: Product }) 
             className="whatsapp-button min-h-11 px-3"
             aria-label={`Enquire about ${product.brandName} on WhatsApp`}
           >
-            <MessageCircle className="h-4 w-4" aria-hidden="true" />
+            <WhatsAppIcon size={18} />
             Enquire
           </a>
         </div>

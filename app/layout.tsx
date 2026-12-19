@@ -123,7 +123,7 @@ export default async function RootLayout({
     name: company.director,
     jobTitle: site.about.role,
   },
-  address: !v.locations?undefined:company.addresses.map((a,i)=>({"@type":"PostalAddress",streetAddress:a.lines[0],addressLocality:i?site.company.city2:site.company.city1,addressCountry:"IN"})),
+  address: !v.locations?undefined:company.addresses.map(a=>({"@type":"PostalAddress",streetAddress:a.lines[0],addressLocality:a.city,addressCountry:"IN"})),
 };
 
 

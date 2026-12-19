@@ -51,6 +51,10 @@ export const content = cache(async (): Promise<Website> => {
     data=existsSync(saved)?JSON.parse(readFileSync(saved,"utf8")):structuredClone(initial) as Website;
   }
   const s=data.site;
+  // Retain custom copy while bringing pre-existing homepage headings up to date.
+  s.hero.headline=s.hero.headline.replace(/^(Care you\s+can )trust(?=\.?\s*$)/i,"$1Trust");
+  s.hero.brandTitle=s.hero.brandTitle.replace(/^Featured brands(?=\.?\s*$)/i,"Featured Brands");
+  s.categories.heading=s.categories.heading.replace(/^Product portfolio(?=\.?\s*$)/i,"Product Portfolio");
   // Older saved homepages have tabs for the former timed banner.
   if ("navTitle" in s.hero && s.hero.view === "View products") s.hero.view = initial.site.hero.view;
   const v=s.visibility={...initial.site.visibility,...s.visibility,showBrands:s.hero.showBrands,showAbout:s.home.showAbout,showCare:s.home.showCare,showWhatsApp:s.company.showWhatsApp};
@@ -76,7 +80,10 @@ export async function companyInfo() {
       whatsapp:{...old.whatsapp,display:c.whatsapp,href:"https://wa.me/"+c.whatsapp.replace(/\D/g,"")+"?text="+encodeURIComponent("Hello "+c.name+", I would like to know more about your products.")},
     },
     registrations:[{label:"GSTIN",value:c.gstin}],
-    addresses:[{label:"Registered Office "+c.city1,lines:[c.address1]},{label:c.city2+" Depot / Operational Address",lines:[c.address2]}],
+    addresses:[
+      {city:c.city2,role:"Operational depot",label:c.city2+" Depot / Operational Address",lines:[c.address2],map:true},
+      {city:c.city1,role:"Registered office",label:"Registered Office "+c.city1,lines:[c.address1],map:false},
+    ],
   };
 }
 export async function documents() {

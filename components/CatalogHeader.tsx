@@ -38,7 +38,7 @@ export default function CatalogHeader({ current, products }: { current: CatalogM
               {covers.map(p => {
                 const src = thumbnailUrl(p, !portfolio || !p.productImages?.length);
                 return <img key={p.slug} src={src} srcSet={thumbnailSet(src)}
-                  sizes="(max-width:950px) 27vw, (max-width:1350px) 23vw, 320px"
+                  sizes="(max-width:640px) 32vw, (max-width:950px) 27vw, (max-width:1350px) 23vw, 320px" fetchPriority="low"
                   alt="" width={800} height={450} />;
               })}
             </div>

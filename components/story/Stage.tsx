@@ -1,21 +1,14 @@
 "use client";
 import {useEffect,useRef,useState} from "react";
 import type {PointerEvent as ReactPointerEvent} from "react";
-import {preload} from "react-dom";
 import {homeSrcSet} from "@/lib/homeImages";
-import {startWorkerStage, type StageArt as Art} from "./workerStage";
+import {startWorkerStage} from "./workerStage";
+import {initialPose,startMotion,type Driver,type MotionEvent,type StageArt as Art,type StageFrame} from "./stageMotion";
 import {packs} from "./Collection";
 
 const brands=[packs[0],packs[2],packs[1]];
-const FULL_TURN=360;
-const DEGREES_PER_MS=FULL_TURN/7200;
-const AUTO_SLIDE_MS=1370;
 const TAP_MS=450;
 const cycle=(v:number)=>(v%3+3)%3;
-const wrap=(v:number)=>((v%360)+540)%360-180;
-// The same pack appears every three positions. Take the shortest route even
-// when someone picks a different pack in the middle of a slide.
-const nearestTurn=(turn:number,which:number)=>which+3*Math.round((turn-which)/3);
 type Factory=(canvas:HTMLCanvasElement,compact?:boolean)=>Promise<Art>;
 // Let the browser process input and paint the still between the WebGL
 // context, renderer setup and uploading the first full-resolution frame.
@@ -29,7 +22,7 @@ function loadFactory(webgl:boolean){
   if(window[key])return Promise.resolve(window[key]);
   return loaders[key]??=new Promise<Factory>((resolve,reject)=>{
     const s=document.createElement("script");
-    s.src=webgl?"/care/brands.js":"/care/turntable.js";
+    s.src=webgl?"/care/brands.js?v=3":"/care/turntable.js?v=3";
     s.onload=()=>window[key]?resolve(window[key]):reject();
     s.onerror=()=>reject();
     document.head.append(s);
@@ -58,7 +51,7 @@ function hit(point:MousePoint,canvas:HTMLCanvasElement,boxes:number[][],front:nu
   });
   return nearest;
 }
-type Drag={id:number;x:number;y:number;which:number;angle:number;turn:number;dragged:boolean;touch:boolean;started:number};
+type Drag={id:number;x:number;y:number;dragged:boolean;touch:boolean;started:number;width:number};
 export default function Stage({active,run,reduce}:Props){
   const [selected,select]=useState(1);
   const [layer,setLayer]=useState<"poster"|"main"|"quick">("poster");
@@ -67,268 +60,184 @@ export default function Stage({active,run,reduce}:Props){
   const quick=useRef<HTMLCanvasElement>(null);
   const props=useRef({active,run,reduce});
   props.current={active,run,reduce};
-  const model=useRef({
-    turn:1,target:1,from:1,start:0,duration:0,spins:[0,0,0],hover:-1,holdUntil:[0,0,0],
-    centerDegrees:0,moving:null as Drag|null,boxes:[] as number[][],dirty:true,
-    mouse:null as MousePoint|null,checkHover:false
-  });
-  const state=model.current;
-  const wake=useRef<(()=>void)|null>(null);
-  function choose(n:number,duration=420+535*Math.min(1.3,Math.abs(n-state.turn))){
-    state.from=state.turn;state.start=performance.now();state.duration=duration;
-    if(n!==state.target)state.centerDegrees=0;
-    state.target=n;select(cycle(n));
-    state.holdUntil.fill(0);clearHover();
-    if(props.current.reduce)state.turn=n;
-    state.dirty=true;
-    wake.current?.();
+  const send=useRef<(event:MotionEvent)=>void>(()=>{});
+  const begin=useRef<()=>void>(()=>{});
+  const state=useRef({
+    pose:initialPose(),boxes:[] as number[][],drag:null as Drag|null,
+    mouse:null as MousePoint|null, hover:-1,
+  }).current;
+  function which(point:MousePoint){
+    return hit(point,art.current!,state.boxes,state.pose.target);
+  }
+  function updateHover(point:MousePoint|null){
+    state.mouse=point;
+    const next=point?which(point):-1;
+    if(next===state.hover)return;
+    state.hover=next;
+    send.current({type:"hover",which:next});
   }
   useEffect(()=>{
-    if(active){
-      if(state.mouse&&!state.moving)state.checkHover=true;
-      state.dirty=true;wake.current?.();
-    }
+    if(active)begin.current();
     else{
-      clearHover();state.moving=null;
+      state.drag=null;
+      updateHover(null);
       if(art.current?.parentElement)delete art.current.parentElement.dataset.held;
     }
+    send.current({type:"playback",value:{active:active&&!document.hidden,run,reduce}});
   },[active,run,reduce,state]);
 
   useEffect(()=>{
-    let stopped=false,scene:Art|undefined,raf=0;
-    const canvas=art.current!;
-    const backup=quick.current!;
-    let loading=false,loadingQuick=false,mainReady=false,shown=false;
-    function present(){
-      if(shown||!state.boxes.length)return;
-      // Keep the sharp still image until the first interaction if WebGL is late.
-      if(!mainReady&&!state.moving&&state.hover<0&&state.turn===1&&state.spins.every(v=>v===0))return;
-      setLayer(mainReady?"main":"quick");
-      shown=true;
+    const canvas=art.current!, backup=quick.current!;
+    const section=canvas.closest(".pc-brands")??canvas;
+    let stopped=false,loading=false,ready=false,driver:Driver|undefined;
+    const pending:MotionEvent[]=[];
+    const size=()=>({width:canvas.clientWidth,height:canvas.clientHeight,ratio:window.devicePixelRatio});
+    const playback=()=>({...props.current,active:props.current.active&&!document.hidden});
+    const show=(frame:StageFrame,mode:"quick"|"main")=>{
+      if(stopped)return;
+      const previous=state.pose.target;
+      state.boxes=frame.boxes;
+      state.pose={...frame.pose,spins:[...frame.pose.spins]};
+      if(!ready||frame.pose.target!==previous)select(cycle(frame.pose.target));
+      if(!ready){ready=true;setLayer(mode);}
+      if(state.mouse&&!state.drag)updateHover(state.mouse);
+    };
+    function attach(next:Driver){
+      if(stopped){next.dispose();return}
+      driver=next;
+      for(const event of pending)driver.send(event);
+      pending.length=0;
     }
-    function install(next:Art,main:boolean){
-      if(stopped||(!main&&mainReady)){next.dispose();return}
-      // Keep the current angles if a drag began on the lightweight preview.
-      let boxes:number[][];
-      try{boxes=next.draw(state.turn,state.spins)}
-      catch(error){next.dispose();throw error}
-      scene?.dispose();
-      scene=next;mainReady=main;shown=false;
-      state.boxes=boxes;state.dirty=true;state.checkHover=!!state.mouse;
-      present();
-      wake.current?.();
+    function lose(){
+      if(stopped)return;
+      driver?.dispose();
+      driver=undefined;ready=false;
+      setLayer("poster");
     }
-    async function prepareQuick(){
-      if(stopped||loadingQuick||mainReady||scene)return;
-      loadingQuick=true;
+    async function local(preview=false){
+      if(stopped)return;
       try{
-        const create=await loadFactory(false);
-        if(!stopped&&!mainReady)install(await create(backup,true),false);
-      }catch{/* The static product image remains available. */}
-      finally{loadingQuick=false}
-    }
-    function lost(){
-      scene?.dispose();scene=undefined;mainReady=false;setLayer("poster");
-      void prepareQuick();
-    }
-    canvas.addEventListener("webglcontextlost",lost);
-    const resize=new ResizeObserver(()=>{
-      state.dirty=true;state.checkHover=true;
-      if(scene)wake.current?.();
-    });
-    resize.observe(canvas);
-    const initOnMain=async()=>{
-      try{
-        const gl=canvas.getContext("webgl2",{alpha:true,antialias:true,powerPreference:"high-performance"});
-        // Start geometry alongside the renderer only on a WebGL-capable canvas.
-        // Other devices use the original full-resolution turntable exclusively.
-        if(gl){
-          for(const url of ["/care/hepta.bin","/care/lycron-stage.bin"]){
-            preload(url,{as:"fetch",crossOrigin:"anonymous"});
-          }
-        }
+        const gl=!preview&&canvas.getContext("webgl2",{alpha:true,antialias:true,powerPreference:"high-performance"});
         const create=await loadFactory(!!gl);
         if(stopped)return;
         await nextPaint();
         if(stopped)return;
-        const next=await create(canvas);
-        if(!stopped)await nextPaint();
-        install(next,true);
-      }catch{void prepareQuick()}
-    };
-    let stopWorker:(()=>void)|undefined;
-    const init=()=>{
-      loading=true;
-      stopWorker=startWorkerStage(workerHost.current!,state,next=>install(next,true),()=>{
-        if(stopped)return;
-        scene=undefined;mainReady=false;shown=false;setLayer("poster");
-        void initOnMain();
-      });
-      if(!stopWorker)void initOnMain();
-    };
-    let then=0;
-    const rotating=[false,false,false];
-    function draw(now:number){
-      if(stopped)return;
-      raf=0;
-      const {active,run,reduce}=props.current;
-      if(!active||document.hidden||!scene)return;
-      raf=requestAnimationFrame(draw);
-      const dt=Math.min(75,now-then);then=now;
-      // Resolve the first hover even if the mouse stopped before the models loaded.
-      if(state.checkHover&&state.mouse&&!state.moving){
-        state.checkHover=false;
-        state.hover=hit(state.mouse,canvas,state.boxes,state.target);
-      }
-      // Present the last frame of the full turn before starting the next slide.
-      // A stationary pointer can preview a side pack without blocking the loop.
-      const autoplay=run&&!reduce;
-      if(autoplay&&!state.moving&&state.centerDegrees>=FULL_TURN){
-        choose(state.target+1,AUTO_SLIDE_MS);
-      }
-      const sliding=state.turn!==state.target;
-      const projectionChanged=state.dirty||sliding;
-      let change=state.dirty;
-      if(!state.moving&&sliding){
-        const t=reduce?1:Math.max(0,Math.min(1,(now-state.start)/Math.max(1,state.duration)));
-        const phase=.5-.5*Math.cos(Math.PI*t);
-        state.turn=t===1?state.target:state.from+(state.target-state.from)*phase;
-        change=true;
-      }
-      // Count only automatic motion after arrival. The model's absolute angle
-      // can already include a side preview, a drag, or earlier revolutions.
-      const center=cycle(state.target);
-      const grip=state.moving;
-      const preview=grip ? (grip.touch&&!grip.dragged ? grip.which : -1) : state.hover;
-      for(let i=0;i<3;i++){
-        const manual=grip?.which===i&&(grip.dragged||!grip.touch);
-        const spin=autoplay&&!manual&&(i===center ? !sliding&&state.centerDegrees<FULL_TURN : i===preview);
-        if(spin){
-          // A frame-based renderer needs a whole step to show motion immediately.
-          let step=Math.max(dt*DEGREES_PER_MS,rotating[i] ? 0 : scene.frameDegrees??0);
-          if(i===center){
-            step=Math.min(step,FULL_TURN-state.centerDegrees);
-            state.centerDegrees+=step;
-          }
-          state.spins[i]+=step;
-          change=true;
-        }else if(i!==center&&i!==cycle(state.turn)&&grip?.which!==i&&state.holdUntil[i]<now){
-          // Restore the label only once the pack has left the exact center.
-          const diff=wrap(-state.spins[i]);
-          if(Math.abs(diff)>.025){
-            const step=Math.min(Math.abs(diff)*(1-Math.exp(-dt*.009)),dt*.24);
-            state.spins[i]+=reduce ? diff : Math.sign(diff)*step;
-            change=true;
-          }
-        }
-        rotating[i]=spin;
-      }
-      if(!change){
-        // A fully paused scene has no work until a drag, keypress or resize.
-        if(!autoplay&&!state.moving&&!state.holdUntil.some(t=>t>now)){
-          cancelAnimationFrame(raf);raf=0;
-        }
-        return;
-      }
-      try{
-        state.boxes=scene.draw(state.turn,state.spins);state.dirty=false;
-        if(projectionChanged&&state.mouse)state.checkHover=true;
-        present();
-      }catch{lost()}
+        const next=await create(preview?backup:canvas,preview);
+        if(stopped){next.dispose();return}
+        await nextPaint();
+        if(stopped){next.dispose();return}
+        attach(startMotion(next,state.pose,playback(),frame=>show(frame,preview?"quick":"main"),()=>{
+          lose();
+          if(!preview)void local(true);
+        }));
+      }catch{if(!preview)void local(true)}
     }
-    // Only schedule continuous animation for the active stage.
-    wake.current=()=>{
-      if(stopped)return;
-      if(!loading)void init();
-      if(props.current.active&&scene&&!raf)raf=requestAnimationFrame(draw);
+    function lost(){lose();void local(true);}
+    canvas.addEventListener("webglcontextlost",lost);
+    function start(){
+      if(loading||stopped||document.hidden)return;
+      loading=true;
+      const next=startWorkerStage(workerHost.current!,size(),state.pose,playback(),
+        frame=>show(frame,"main"),()=>{lose();void local()});
+      if(next)attach(next);
+      else void local();
+    }
+    begin.current=start;
+    send.current=event=>{
+      if(driver)driver.send(event);
+      else if(loading&&event.type!=="playback"&&event.type!=="resize")pending.push(event);
     };
-    // Begin setup as the section heading scrolls into view. The plate's
-    // separate visibility check still controls every animation frame.
+    const resize=new ResizeObserver(()=>driver?.send({type:"resize",value:size()}));
+    resize.observe(canvas);
+    // Start on navigation intent, so scrolling and scene preparation overlap.
+    // A history restore can leave the anchor in the URL before layout settles.
+    function restore(){
+      if(props.current.active||location.hash==="#brands"||location.hash==="#packs")start();
+      driver?.send({type:"playback",value:playback()});
+    }
+    const jump=document.querySelector<HTMLAnchorElement>('a[href="#brands"]');
+    jump?.addEventListener("pointerenter",start);
+    jump?.addEventListener("pointerdown",start);
+    jump?.addEventListener("focus",start);
     const approach=new IntersectionObserver(entries=>{
-      if(entries.some(entry=>entry.isIntersecting)){
+      if(entries.some(entry=>entry.isIntersecting)&&!document.hidden){
         approach.disconnect();
-        if(!document.hidden)wake.current?.();
+        start();
       }
     },{rootMargin:"0px 0px -2px"});
-    approach.observe(canvas.closest(".pc-brands")??canvas);
-    if(props.current.active)wake.current();
-    return ()=>{stopped=true;wake.current=null;cancelAnimationFrame(raf);approach.disconnect();resize.disconnect();scene?.dispose();stopWorker?.();canvas.removeEventListener("webglcontextlost",lost)};
+    approach.observe(section);
+    window.addEventListener("pageshow",restore);
+    window.addEventListener("hashchange",restore);
+    document.addEventListener("visibilitychange",restore);
+    restore();
+    return ()=>{
+      stopped=true;
+      send.current=()=>{};begin.current=()=>{};
+      driver?.dispose();
+      approach.disconnect();resize.disconnect();
+      jump?.removeEventListener("pointerenter",start);
+      jump?.removeEventListener("pointerdown",start);
+      jump?.removeEventListener("focus",start);
+      canvas.removeEventListener("webglcontextlost",lost);
+      window.removeEventListener("pageshow",restore);
+      window.removeEventListener("hashchange",restore);
+      document.removeEventListener("visibilitychange",restore);
+    };
   },[state]);
 
-  function clearHover(){
-    state.mouse=null;state.checkHover=false;state.hover=-1;
-  }
   function trackMouse(e:ReactPointerEvent<HTMLDivElement>){
-    if(e.pointerType!=="mouse"||state.moving)return;
-    state.mouse={clientX:e.clientX,clientY:e.clientY};
-    state.checkHover=true;
+    if(e.pointerType==="mouse"&&!state.drag)updateHover({clientX:e.clientX,clientY:e.clientY});
   }
   function down(e:ReactPointerEvent<HTMLDivElement>){
     if(!e.isPrimary||e.button!==0)return;
-    const which=hit(e,art.current!,state.boxes,state.target);
+    begin.current();
     const touch=e.pointerType==="touch"||e.pointerType==="pen";
-    state.moving={id:e.pointerId,x:e.clientX,y:e.clientY,which,dragged:false,angle:state.spins[which]||0,turn:state.turn,touch,started:performance.now()};
-    wake.current?.();
-    clearHover();e.currentTarget.setPointerCapture(e.pointerId);
+    state.drag={id:e.pointerId,x:e.clientX,y:e.clientY,dragged:false,touch,started:performance.now(),width:e.currentTarget.clientWidth};
+    updateHover(null);
+    send.current({type:"hold",which:which(e),touch});
+    e.currentTarget.setPointerCapture(e.pointerId);
     e.currentTarget.dataset.held="true";
   }
   function move(e:ReactPointerEvent<HTMLDivElement>){
-    const d=state.moving;
+    const d=state.drag;
     if(!d){trackMouse(e);return}
     if(d.id!==e.pointerId)return;
     const dx=e.clientX-d.x,dy=e.clientY-d.y;
     if(!d.dragged&&(Math.abs(dx)<5||Math.abs(dy)>Math.abs(dx)*1.15))return;
-    if(!d.dragged&&d.which!==-1)d.angle=state.spins[d.which];
     d.dragged=true;
-    const width=e.currentTarget.clientWidth;
-    if(d.which!==-1){
-      state.spins[d.which]=d.angle+dx*360/Math.max(210,width*.41);
-    }else{
-      const amount=-dx/(width*.39);
-      state.turn=d.turn+Math.max(-1,Math.min(1,amount));
-    }
-    state.dirty=true;
+    send.current({type:"drag",dx,width:d.width});
   }
   function release(e:ReactPointerEvent<HTMLDivElement>){
-    const d=state.moving;
+    const d=state.drag;
     if(!d||d.id!==e.pointerId)return;
-    state.moving=null;state.hover=-1;delete e.currentTarget.dataset.held;
-    if(d.dragged&&d.which===cycle(state.target))state.centerDegrees=0;
+    state.drag=null;
+    delete e.currentTarget.dataset.held;
     const dx=e.clientX-d.x;
     const released=e.type==="pointerup";
-    if(d.which!==-1&&released&&!d.dragged&&(!d.touch||performance.now()-d.started<TAP_MS)){
-      choose(nearestTurn(d.turn,d.which));
-      return;
-    }
-    if(d.which===-1&&released&&d.dragged&&Math.abs(dx)>22){
-      choose(Math.round(d.turn)-Math.sign(dx));
-      return;
-    }
-    if(state.turn!==state.target){
-      state.from=state.turn;state.start=performance.now();state.duration=690;
-    }
-    if(d.which!==-1)state.holdUntil[d.which]=performance.now()+2100;
+    send.current({type:"release",tap:released&&!d.dragged&&(!d.touch||performance.now()-d.started<TAP_MS),
+      swipe:released&&d.dragged&&Math.abs(dx)>22?Math.sign(dx):0});
     if(released)trackMouse(e);
   }
   return <>
     <div className="pc-plate" tabIndex={0} role="group"
       aria-label="Rotate products" aria-keyshortcuts="ArrowLeft ArrowRight Space"
-      onFocus={()=>wake.current?.()}
+      onFocus={()=>begin.current()}
       onKeyDown={e=>{
         if(e.key!=="ArrowLeft"&&e.key!=="ArrowRight")return;
         e.preventDefault();
-        choose(state.target+(e.key==="ArrowLeft"?-1:1));
+        begin.current();
+        send.current({type:"step",by:e.key==="ArrowLeft"?-1:1});
       }} data-ready={layer!=="poster"} data-layer={layer}
       onPointerEnter={trackMouse} onPointerDown={down} onPointerMove={move} onPointerUp={release}
-      onLostPointerCapture={release} onPointerCancel={e=>{clearHover();release(e)}}
-      onPointerLeave={clearHover} onDragStart={e=>e.preventDefault()}>
-      {layer==="poster"&&<picture className="pc-backup">
+      onLostPointerCapture={release} onPointerCancel={e=>{updateHover(null);release(e)}}
+      onPointerLeave={()=>updateHover(null)} onDragStart={e=>e.preventDefault()}>
+      <picture className="pc-backup">
         <source media="(max-width:720px) and (orientation:portrait)" sizes="100vw"
-          srcSet={homeSrcSet("/care/stage-small"+selected+".webp") ?? "/care/stage-small"+selected+".webp"}/>
-        <img src={"/care/stage"+selected+".webp"} srcSet={homeSrcSet("/care/stage"+selected+".webp")}
+          srcSet={homeSrcSet("/care/stage-small1.webp") ?? "/care/stage-small1.webp"}/>
+        <img src="/care/stage1.webp" srcSet={homeSrcSet("/care/stage1.webp")}
           sizes="(max-width:960px) 96vw, (orientation:portrait) 960px, (max-width:1524px) 84vw, 1280px"
           alt="Hepta-Mac, Lycron and Macron Oil on a circular display" draggable={false} fetchPriority="low"/>
-      </picture>}
+      </picture>
       <canvas ref={quick} className="pc-quick" aria-hidden="true"/>
       <canvas ref={art} className="pc-main" role="img" aria-label="Hepta-Mac, Lycron and Macron Oil" />
       <span ref={workerHost} aria-hidden="true" className="pc-render-surface" />

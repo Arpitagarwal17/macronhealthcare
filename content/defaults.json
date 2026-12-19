@@ -1445,14 +1445,14 @@
   ],
   "site": {
     "hero": {
-      "headline": "Care you\ncan trust",
+      "headline": "Care you\ncan Trust",
       "intro": "An Indian pharmaceutical company serving families since 1999.",
       "image": "/care/family-2560.webp",
       "alt": "A mother straightens her son’s collar before he sets off.",
       "cta": "Our story",
       "link": "/about",
       "showBrands": true,
-      "brandTitle": "Featured brands",
+      "brandTitle": "Featured Brands",
       "view": "View all products",
       "title": "Macron Health Care | Pharmaceutical Company in India",
       "description": "Macron Health Care is an Indian pharmaceutical company with a portfolio of branded formulations across a range of dosage forms.",
@@ -1481,7 +1481,7 @@
       "careThreeText": "We aim to act with integrity, listen carefully and build lasting professional relationships."
     },
     "categories": {
-      "heading": "Product portfolio",
+      "heading": "Product Portfolio",
       "link": "View all products",
       "image0": "/care/tablets.webp",
       "image1": "/care/capsules.webp",

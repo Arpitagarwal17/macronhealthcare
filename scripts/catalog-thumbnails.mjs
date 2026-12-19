@@ -15,9 +15,10 @@ for(const [kind,getSrc] of [['aids',p=>p.visualAidImage],['photos',p=>p.productI
   for(const product of products) {
     const src = getSrc(product);
     if(!src) continue;
-    const sizes = kind === "aids" ? [160,480,800] : [480,800];
+    const sizes = kind === "aids" ? [160,288,480,800] : [480,800];
     for (const width of sizes) {
       if (newSizesOnly && width === 800) continue;
+      if (process.argv.includes("--deck-only") && width !== 288) continue;
       const suffix = width === 800 ? "" : "-" + width;
       jobs.push(()=>sharp(path.join("public",src)).rotate().resize({width,withoutEnlargement:true})
         .webp({quality:width === 800 ? 87 : 90,smartSubsample:true})

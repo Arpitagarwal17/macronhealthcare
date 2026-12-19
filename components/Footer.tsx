@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { ArrowUp, ArrowUpRight, Download, Mail, Phone } from "lucide-react";
+import { ArrowUp, ArrowUpRight, Download } from "lucide-react";
+import { ContactIcon } from "./ContactIcons";
 import {content,companyInfo,documents} from "@/lib/content";
 import CurrentYear from "@/components/CurrentYear";
 import {headingText} from "./story/Headline";
@@ -19,10 +20,10 @@ export default async function Footer(){
           </Link>}
           <address className="mc-foot-contact">
             {v.footerPhone&&<a href={company.contactLinks.phone.href}>
-              <Phone size={17} strokeWidth={1.8} aria-hidden />{company.contactLinks.phone.display}
+              <ContactIcon channel="Phone" />{company.contactLinks.phone.display}
             </a>}
             {v.footerEmail&&<a href={company.contactLinks.email.href}>
-              <Mail size={17} strokeWidth={1.8} aria-hidden />{company.contactLinks.email.display}
+              <ContactIcon channel="Email" />{company.contactLinks.email.display}
             </a>}
           </address>
         </div>

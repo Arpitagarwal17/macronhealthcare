@@ -27,7 +27,7 @@ export function thumbnailUrl(id: string | import("./products").Product, visualAi
 // own thumbnail, which must always take precedence over catalogue artwork.
 export function thumbnailSet(src: string): string | undefined {
   if (!src.startsWith("/catalog/")) return;
-  const widths = src.startsWith("/catalog/aids/") ? [160, 480] : [480];
+  const widths = src.startsWith("/catalog/aids/") ? [160, 288, 480] : [480];
   return [...widths.map(width => src.replace(/\.webp$/, "-" + width + ".webp") + " " + width + "w"),
     src + " 800w"].join(", ");
 }

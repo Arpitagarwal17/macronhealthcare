@@ -51,9 +51,9 @@ export default async function AboutUs(){
         </div>
       </div>}
       {v.offices&&<div className="pc-offices" data-rise>
-        {company.addresses.map((addr,i)=><div key={addr.label}>
-          <h3>{headingText(i===0?c.city1:c.city2)}</h3>
-          <p>{i===0?"Registered office":"Operational depot"}</p>
+        {company.addresses.map(addr=><div key={addr.label}>
+          <h3>{headingText(addr.city)}</h3>
+          <p>{addr.role}</p>
           <address>{addr.lines.join(" ")}</address>
         </div>)}
       </div>}

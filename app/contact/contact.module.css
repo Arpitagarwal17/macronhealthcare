@@ -11,8 +11,8 @@
 .channels li {border-bottom:1px solid #d2e2f0}
 .channels a {display:grid;grid-template-columns:auto 1fr auto;gap:clamp(14px,1.42vw,24px);align-items:center;padding:21px 0}
 .channels a>svg {color:var(--mc-blue);transition:transform .25s}
-.symbol {display:grid;place-items:center;height:52px;width:52px;border-radius:50%;background:#edf6fc;color:var(--mc-blue);transition:color .22s,background .22s}
-.channels a:is(:hover,:focus-visible) .symbol {background:var(--mc-blue);color:white}
+.symbol {--contact-icon-size:52px;transition:transform .22s}
+.channels a:is(:hover,:focus-visible) .symbol {transform:scale(1.06)}
 .channels a:is(:hover,:focus-visible)>svg {transform:translate(2px,-2px)}
 .label,.value {display:block}
 .label {font-weight:515;font-size:15px;color:#4a6681}
@@ -41,8 +41,7 @@
  .contact {gap:33px;padding-block:43px}
  .channels {margin-top:27px}
  .channels a {padding:17px 0;gap:12px}
- .symbol {height:43px;width:43px}
- .symbol svg {width:20px}
+ .symbol {--contact-icon-size:43px}
  .value {font-size:clamp(16px,4.9vw,20px)}
  .label {font-size:14px}
  .locations {padding:27px 23px}
@@ -53,15 +52,13 @@
 @media(max-width:370px){
  .channels a {gap:9px}
  .channels a>svg {width:18px}
- .symbol {width:37px;height:37px}
+ .symbol {--contact-icon-size:37px}
  .locations {padding:24px 19px}
 }
 
 @media (prefers-color-scheme: dark) {
   .channels, .channels li, .location+.location { border-color:var(--line); }
-  .channels a>svg, .symbol, .location a { color:var(--macron-blue); }
-  .symbol { background:var(--surface-soft); }
-  .channels a:is(:hover,:focus-visible) .symbol { background:var(--action); }
+  .channels a>svg, .location a { color:var(--macron-blue); }
   .label, .location address { color:var(--text-muted); }
   .locations { background:var(--band); }
   .locations:before { opacity:.35; }

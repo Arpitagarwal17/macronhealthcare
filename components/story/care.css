@@ -102,7 +102,11 @@
 .pc-photo-plate{display:grid;place-items:center}
 .pc-photo-feature{position:absolute;width:min(84%,620px);height:auto;max-height:100%;object-fit:contain;border-radius:22px;background:white}
 .pc-plate canvas{opacity:0}
-.pc-plate[data-ready=true] .pc-backup{visibility:hidden}
+.pc-backup{z-index:1}
+.pc-plate[data-ready=true] .pc-backup{opacity:0;visibility:hidden}
+@media(prefers-reduced-motion:no-preference){
+  .pc-plate[data-ready=true] .pc-backup{transition:opacity 140ms ease-out,visibility 0s 140ms}
+}
 .pc-plate[data-layer=main] .pc-main,.pc-plate[data-layer=quick] .pc-quick{opacity:1}
 @media (max-width:960px),(orientation:portrait){
   .pc-stage-wrap{width:min(96vw,960px);margin-top:16px}
@@ -147,6 +151,9 @@
 .pc-category{grid-column:span 2}
 .pc-category:nth-child(5){grid-column:2/span 2}
 .pc-category a{isolation:isolate;display:flex;flex-direction:column;align-items:center;background:white;box-shadow:0 4px 20px #10386204,0 16px 33px -26px #17385928;position:relative;height:100%;border-radius:22px;overflow:hidden;padding:0 0 clamp(16px,1.6vw,24px);gap:clamp(14px,1.35vw,21px);transition:transform .5s var(--mc-ease),box-shadow .4s}
+/* A <source> inside a display:contents picture can become a zero-height
+   flex item. Only the visible image and the label should receive a gap. */
+.pc-category picture source{display:none}
 .pc-category img{
   display:block;
   width:100%;

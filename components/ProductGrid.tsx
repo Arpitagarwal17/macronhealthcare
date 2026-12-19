@@ -130,7 +130,7 @@ export default function ProductGrid({ products, current, serializedSearchParams 
                   <ProductCard product={product} aids={aids} search={serializedSearchParams}
                     isInBasket={aids && hasProduct(product.slug)}
                     onAddToBasket={addProduct} onRemoveFromBasket={removeProduct}
-                    priority={sectionIndex===0 && index<3}/>
+                    priority={sectionIndex===0 && index===0}/>
                 </div>
               ))}
             </div>

@@ -3,12 +3,10 @@ import {
   CalendarDays,
   FileText,
   Globe2,
-  Mail,
   MapPin,
-  MessageCircle,
-  Phone,
   UserRound,
 } from "lucide-react";
+import { ContactIcon, type Channel } from "./ContactIcons";
 import type { ReactElement } from "react";
 import { companyInfo,content } from "@/lib/content";
 
@@ -31,7 +29,7 @@ export default async function CompanyInfoContent() {
         {v.year&&<InfoCard icon={<CalendarDays />} label="Serving Since" value={company.servingSince} />}
         <InfoCard icon={<BadgeCheck />} label="Commitment" value="Quality and Services" />
         {v.contactPhone&&<InfoCard
-          icon={<Phone />}
+          icon="Phone"
           label="Contact Number"
           value={company.contactLinks.phone.display}
           href={company.contactLinks.phone.href}
@@ -43,14 +41,14 @@ export default async function CompanyInfoContent() {
           <h2 className="section-heading">Contact channels</h2>
           <div className="mt-4 grid gap-4 sm:grid-cols-2">
             {v.contactChat&&<InfoCard
-              icon={<MessageCircle />}
+              icon="WhatsApp"
               label="WhatsApp"
               value={company.contactLinks.whatsapp.display}
               href={company.contactLinks.whatsapp.href}
               external
             />}
             {v.contactEmail&&<InfoCard
-              icon={<Mail />}
+              icon="Email"
               label="Email"
               value={company.contactLinks.email.display}
               href={company.contactLinks.email.href}
@@ -114,7 +112,7 @@ function InfoCard({
   href,
   external = false,
 }: {
-  icon: ReactElement;
+  icon: ReactElement | Channel;
   label: string;
   value: string;
   href?: string;
@@ -122,9 +120,11 @@ function InfoCard({
 }) {
   const content = (
     <>
-      <span className="flex h-10 w-10 items-center justify-center rounded-full bg-porcelain text-tealDark [&_svg]:h-5 [&_svg]:w-5">
-        {icon}
-      </span>
+      {typeof icon === "string" ? <ContactIcon channel={icon} /> : (
+        <span className="flex h-10 w-10 items-center justify-center rounded-full bg-porcelain text-tealDark [&_svg]:h-5 [&_svg]:w-5">
+          {icon}
+        </span>
+      )}
       <p className="mt-4 field-label">{label}</p>
       <p className="mt-2 break-words text-base font-semibold leading-6 text-blue">{value}</p>
     </>
