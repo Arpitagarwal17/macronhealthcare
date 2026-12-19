@@ -35,15 +35,67 @@ assert.deepEqual(current.site.profile, defaults.site.profile);
 assert.equal(current.site.about.directorMessage, defaults.site.about.directorMessage);
 assert.deepEqual(Object.values(view.visibilityGroups).flatMap(group => Object.keys(group)).sort(),
   Object.keys(current.site.visibility).sort());
-assert.equal(view.mapRegions.length, 7);
-assert.equal(view.mapRegions.flatMap(r => r.points).length, 39);
+const { presenceLayout } = require('../admin/presence.js');
+const { mapRegions } = view;
+const initial = current.site.presence.coverage;
+const layout = presenceLayout(mapRegions, initial);
+assert.equal(mapRegions.length, 36);
+assert.equal(new Set(mapRegions.map(r => r.id)).size, mapRegions.length);
+assert.equal(layout.labels.length, 7);
+assert.equal(layout.points.length, 39);
+assert.equal(layout.list, false);
+assert.equal(mapRegions.flatMap(r => r.districts).length, 792);
+for (const region of mapRegions) {
+  assert.ok(region.name && region.shape && region.districts.length);
+  assert.equal(new Set(region.districts.map(d => d.id)).size, region.districts.length);
+  for (const {id, name, pt: [x, y]} of region.districts) {
+    assert.ok(id && name && x >= 0 && x <= 680 && y >= 0 && y <= 456);
+  }
+}
+const gujarat = mapRegions.find(r => r.name === 'Gujarat');
+const surat = gujarat.districts.find(d => d.name === 'Surat');
+const extra = {state:gujarat.id, districts:[surat.id]};
+const original = structuredClone(defaults);
+delete original.site.presence.coverage;
+assert.deepEqual(store(original).get().site.presence.coverage, initial);
+const added = save(original, 'presence', {coverage:[...initial, {...extra, title:'Ignored'}]});
+const saved = store(added).get().site.presence.coverage;
+assert.deepEqual(saved, [...initial, extra]);
+const projected = presenceLayout(mapRegions, saved);
+assert.ok(projected.shape.includes(gujarat.shape) && projected.labels.some(l => l.name === 'Gujarat'));
+assert.equal(projected.points.length, 40);
+assert.deepEqual(projected.points.at(-1), surat.pt);
+assert.ok(!JSON.stringify(projected).includes('Surat'));
+const noPins = save(added, 'presence', {coverage:[{state:gujarat.id, districts:[]}]});
+const only = presenceLayout(mapRegions, noPins.site.presence.coverage);
+assert.equal(only.labels.length, 1);
+assert.equal(only.points.length, 0);
+assert.equal(only.shape, gujarat.shape);
+const empty = save(noPins, 'presence', {coverage:[]});
+assert.deepEqual(store(empty).get().site.presence.coverage, []);
+assert.equal(presenceLayout(mapRegions, []).shape, '');
+assert.deepEqual(save(added, 'profile', {showPoints:false}).site.presence.coverage, saved);
+assert.deepEqual(save(added, 'presence', {heading:'Map'}).site.presence.coverage, saved);
+const all = mapRegions.map(r => ({state:r.id, districts:r.districts.map(d => d.id)}));
+const dense = presenceLayout(mapRegions, save(added, 'presence', {coverage:all}).site.presence.coverage);
+assert.ok(dense.list && dense.labels.length === 36 && dense.points.length === 792);
+for (const coverage of [null, {}, [null], [extra, extra], [{...extra, state:'invalid'}],
+  [{...extra, districts:[surat.id, surat.id]}], [{...extra, districts:['bad']}],
+  [{...extra, districts:[initial[0].districts[0]]}], [{...extra, districts:'Surat'}]]) {
+  assert.throws(() => save(current, 'presence', {coverage}), {status:400});
+}
 assert.equal(view.categoryPhotos[0][0].slug, 'vtrocef-500');
 
 const home = {role:'staff',permissions:['home']};
 const company = {role:'staff',permissions:['company']};
 for (const [person, allowed, denied] of [[home,'presence','profile'], [company,'profile','presence']]) {
   const filtered = filterView(view, person);
-  assert.ok(filtered.mapRegions && filtered.site[allowed]);
+  assert.ok(filtered.site[allowed]);
+  if (person === home) assert.deepEqual(filtered.mapRegions, mapRegions);
+  else {
+    assert.equal(filtered.mapRegions, undefined);
+    assert.deepEqual(filtered.mapPreview, layout);
+  }
   assert.equal(filtered.site[denied], undefined);
   authorize(person, {op:'section',key:allowed}, current);
   assert.throws(() => authorize(person, {op:'section',key:denied}, current));
@@ -72,4 +124,4 @@ const note = save(current,'about',{directorMessage:'Paragraph one.\n\nParagraph 
 assert.equal(note.site.about.description,current.site.about.description);
 assert.equal(note.site.about.directorMessage,'Paragraph one.\n\nParagraph two.');
 assert.deepEqual(note.products, current.products);
-console.log('Passed migration, staff permissions, visibility, links, category photos and director message checks.');
+console.log('Passed map coverage, migration, staff permissions, visibility, links, category photos and director message checks.');

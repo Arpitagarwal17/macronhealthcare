@@ -189,12 +189,27 @@ function product(v,prior,state){
 }
 const mediaKeys=/^(image\d?|.*Image|portrait|logo|card|mrp)$/;
 const policyKeys={privacy:'browsing',terms:'site-use',cookies:'your-choice'};
+function coverage(value){
+  check(Array.isArray(value)&&value.length<=mapRegions.length,'Choose states from the map list.');
+  const used=new Set();
+  return value.map(entry=>{
+    const region=mapRegions.find(r=>r.id===entry?.state);
+    check(region&&!used.has(region.id),'Choose each state or territory only once.');
+    used.add(region.id);
+    const ids=entry.districts;
+    check(Array.isArray(ids)&&ids.length<=region.districts.length&&new Set(ids).size===ids.length&&
+      ids.every(id=>region.districts.some(d=>d.id===id)),'Choose districts that belong to '+region.name+'.');
+    // Only IDs are saved. Marker coordinates and public labels always come from the map data.
+    return {state:region.id,districts:[...ids]};
+  });
+}
 function section(key,input,state){
   check(Object.hasOwn(defaults.site,key)&&input&&typeof input==='object');
   const schema=defaults.site[key], old=state.site[key], result={};
   for(const [name,original] of Object.entries(schema)){
     // Keep new settings when a form was opened before the last deployment.
     const v=Object.hasOwn(input,name)?input[name]:old[name];
+    if(key==='presence'&&name==='coverage'){result[name]=coverage(v);continue}
     if(key==='categories'&&/^product[0-6]$/.test(name)){
       const category=state.categories[Number(name.slice(-1))];
       check(v===''||v===old[name]||categoryPhotos(state,category).some(p=>p.slug===v),'Choose an available photo for '+category+'.');

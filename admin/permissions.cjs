@@ -79,7 +79,9 @@ function filterView(view,u){
     return item;
   }):allows(u,'home')?view.products.filter(p=>p.status==='visible').map(({slug,brandName,dosageForm,status})=>({slug,brandName,dosageForm,status})):[];
   return {site,original,products,
-    mapRegions:allows(u,'home')||allows(u,'company')?view.mapRegions:undefined,
+    mapRegions:allows(u,'home')?view.mapRegions:undefined,
+    mapPreview:!allows(u,'home')&&allows(u,'company')
+      ?require('./presence.js').presenceLayout(view.mapRegions,view.site.presence.coverage):undefined,
     categoryPhotos:allows(u,'home')?view.categoryPhotos:undefined,
     version:view.version,history:[],categories:view.categories,areas:view.areas,visibilityGroups:allows(u,'visibility')?view.visibilityGroups:{}};
 }

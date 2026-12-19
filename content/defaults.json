@@ -1483,6 +1483,15 @@
     "presence": {
       "showPresence": true,
       "heading": "Our Presence",
+      "coverage": [
+        {"state":"1","districts":["13","5"]},
+        {"state":"8","districts":["86","87","90","91","93","96","102","103","104","107","100","109","110","111","629","113","117"]},
+        {"state":"9","districts":["130","148","162","169","187"]},
+        {"state":"10","districts":["200","195","197","212","214"]},
+        {"state":"23","districts":["396","407","410","411"]},
+        {"state":"27","districts":["482","484","485","487","490"]},
+        {"state":"30","districts":["551"]}
+      ],
       "showStates": true,
       "showPoints": true
     },

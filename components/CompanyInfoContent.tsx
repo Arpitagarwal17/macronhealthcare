@@ -10,7 +10,7 @@ function Arrow({ diagonal = false }: { diagonal?: boolean }) {
 }
 
 export default async function CompanyInfoContent() {
-  const { site: { about, profile, visibility: v } } = await content();
+  const { site: { about, profile, presence, visibility: v } } = await content();
   const company = await companyInfo();
   const links = company.contactLinks;
   const channels = [
@@ -55,7 +55,7 @@ export default async function CompanyInfoContent() {
               </div>
             )}
           </div>
-          {profile.showCompanyMap && <CompanyPresence settings={profile} />}
+          {profile.showCompanyMap && <CompanyPresence settings={profile} coverage={presence.coverage} />}
         </div>
       </header>
 

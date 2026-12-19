@@ -108,7 +108,7 @@ export default async function HomePage(){
         <Title text={presence.heading} />
       </h2>
       <div className="pc-presence-map" data-rise>
-        <CompanyPresence settings={presence} loading="lazy" />
+        <CompanyPresence settings={presence} coverage={presence.coverage} loading="lazy" />
       </div>
     </section>}
     {home.showCare && <SharedCare />}

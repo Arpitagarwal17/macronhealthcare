@@ -202,8 +202,7 @@ button.status:hover{box-shadow:0 0 0 2px #a7c8e8}
 .map-graphic{position:relative;container-type:inline-size}
 .map-graphic img,.map-graphic svg{display:block;width:100%;height:auto}
 .map-graphic svg{position:absolute;inset:0;pointer-events:none}
-.map-graphic .off{display:none}
-.map-graphic path{fill:none;stroke:#8de4ed;stroke-width:1.5}
+.map-graphic .state-names path{fill:none;stroke:#8de4ed;stroke-width:1.5}
 .map-graphic text{fill:#f4faff;font:565 21px Figtree,"Segoe UI",sans-serif;letter-spacing:-.01em}
 @container(max-width:440px){.map-graphic text{font-size:24px}}
 .theme-logos{display:grid;grid-template-columns:1fr 1fr;gap:14px}
@@ -212,6 +211,57 @@ button.status:hover{box-shadow:0 0 0 2px #a7c8e8}
 .theme-logos img{width:100%;max-width:180px;height:74px;object-fit:contain}
 .theme-logos img.custom{background:white;border-radius:6px;padding:6px}
 .theme-logos figcaption{font-size:14px;font-weight:600}
+.map-legend{font-size:14px;line-height:1.55;padding-inline:6px}
+.settings:has(.coverage){max-width:1140px;grid-template-columns:minmax(0,1fr) minmax(0,1.14fr);gap:20px}
+.settings:has(.coverage)>.row{grid-column:1/-1}
+.presence-preview .fields{grid-template-columns:minmax(0,1fr);gap:15px}
+.presence-preview .map-sample{align-self:start}
+.coverage{display:grid;gap:16px;align-content:start;min-width:0;grid-template-columns:minmax(0,1fr)}
+.state-add{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:10px}
+#new-state{text-overflow:ellipsis;padding-inline:10px}
+#add-state{min-height:43px;padding-inline:12px}
+#states{position:relative;display:flex;flex-wrap:wrap;gap:6px;max-height:153px;overflow:auto;padding:4px;margin:-4px;align-content:start}
+#states:empty{display:none}
+#states button{display:flex;gap:7px;align-items:center;padding:6px 9px;min-height:34px;border-radius:9px;font-weight:550;font-size:14px;line-height:1.25;background:var(--fog);border:1px solid var(--line);text-align:left}
+#states small{background:#fff;min-width:19px;padding:1px 4px;color:var(--mute);border-radius:6px;font-variant-numeric:tabular-nums;text-align:center}
+#states button:hover{border-color:#90b8e6}
+#states [aria-pressed=true]{color:#044da7;background:var(--dim);border-color:#81b5ef}
+#states [aria-pressed=true] small{background:var(--blue);color:white}
+#district-editor{border-top:1px solid var(--line);padding-top:12px}
+.district-heading,.district-tools,#remove-state{display:flex;align-items:center}
+.district-heading{justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:9px}
+.district-heading h3{font-size:19px;line-height:1.2;letter-spacing:-.02em;color:var(--navy);margin:0}
+#remove-state,.district-tools button{font-size:14px;font-weight:625;min-height:35px;color:var(--blue)}
+#remove-state{gap:5px;color:var(--red)}
+.district-tools{gap:14px;color:var(--mute);font-size:13px;margin:4px 0;flex-wrap:wrap}
+.district-tools span{margin-right:auto}
+.district-tools button:hover,#remove-state:hover,.coverage a:hover{text-decoration:underline}
+#districts{display:grid;align-content:start;grid-template-columns:repeat(auto-fit,minmax(min(165px,100%),1fr));gap:5px;max-height:225px;overflow:auto;padding:3px;margin:-3px}
+#districts label{display:flex;align-items:center;gap:9px;padding:9px 10px;font-size:14.5px;line-height:1.3;min-height:40px;cursor:pointer;border-radius:8px;overflow-wrap:anywhere}
+#districts label:hover{background:var(--fog)}
+#districts input{width:17px;height:17px;cursor:pointer;accent-color:#047e77;margin:0;flex-shrink:0}
+#districts label:has(:checked){background:#e6f7f4;color:#075e5b;font-weight:600}
+.coverage>small{color:var(--mute);font-size:12.5px}
+.coverage a{color:var(--blue)}
+@media(max-width:1030px) and (min-width:781px){
+  .settings:has(.coverage){gap:14px}
+  .settings:has(.coverage) .block{padding:18px}
+}
+@media(max-width:780px){
+  .settings:has(.coverage){grid-template-columns:minmax(0,1fr);gap:15px}
+  .presence-preview .map-options{grid-row:2}
+  .presence-preview .map-sample{padding:16px 5px 10px}
+  #states{max-height:242px}
+  #districts label,#states button{min-height:42px}
+}
+@media(max-width:440px){
+  .state-add{gap:7px}
+  #add-state{padding-inline:10px}
+  #add-state .icon{display:none}
+  #districts{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #districts label{padding-inline:5px;gap:6px;font-size:14px}
+  .district-tools{gap:8px}
+}
 .category-option{display:grid;gap:12px;min-width:0;align-content:start}
 .category-option .field select{width:100%;text-overflow:ellipsis}
 .category-option .mfoot{flex-wrap:wrap}

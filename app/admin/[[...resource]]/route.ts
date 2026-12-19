@@ -9,6 +9,7 @@ export const maxDuration=60;
 const files = new Map([
   ["", ["index.html","text/html"]],
   ["app.js", ["app.js","application/javascript"]],
+  ["presence.js", ["presence.js","application/javascript"]],
   ["admin.css", ["admin.css","text/css"]],
   ["icons.svg", ["icons.svg","image/svg+xml"]]
 ]);

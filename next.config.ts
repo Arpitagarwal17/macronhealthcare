@@ -30,7 +30,7 @@ const nextConfig: NextConfig = {
   devIndicators:false,
   experimental:{cpus:4},
   outputFileTracingIncludes:{
-    "/admin/**":["./admin/*.html","./admin/*.css","./admin/app.js","./admin/icons.svg","./public/_redirects"]
+    "/admin/**":["./admin/*.html","./admin/*.css","./admin/app.js","./admin/presence.js","./admin/icons.svg","./public/_redirects"]
   },
   async redirects(){
     return readFileSync("public/_redirects","utf8").trim().split(/\r?\n/).filter(line=>line.startsWith("/")).map(line=>{

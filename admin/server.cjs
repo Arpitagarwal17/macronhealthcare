@@ -56,6 +56,7 @@ const adminFiles={
   '':['index.html','text/html; charset=utf-8'],
   '/':['index.html','text/html; charset=utf-8'],
   '/app.js':['app.js','text/javascript; charset=utf-8'],
+  '/presence.js':['presence.js','text/javascript; charset=utf-8'],
   '/admin.css':['admin.css','text/css; charset=utf-8'],
   '/icons.svg':['icons.svg','image/svg+xml']
 };

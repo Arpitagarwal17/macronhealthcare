@@ -447,8 +447,9 @@ function chooseFile(el,file){
 }
 function bindForm(){
   const form=$('#editor');
-  form.addEventListener('input',e=>{if(e.target.type!=='file')dirtyState()});
-  form.addEventListener('change',e=>{if(e.target.type!=='file')dirtyState()});
+  const mark=e=>{if(e.target.type!=='file'&&!e.target.closest('.coverage'))dirtyState()};
+  form.addEventListener('input',mark);
+  form.addEventListener('change',mark);
   for(const el of $$('.media')){
     paintMedia(el);
     el.querySelector('input').onchange=e=>{chooseFile(el,e.target.files?.[0]);e.target.value=''};
@@ -591,44 +592,177 @@ function productEditor(){
   bindForm();
 }
 function mapPanel(sw,home) {
-  const regions=db.mapRegions;
-  const labels=regions.map(({name,line,x,y})=>
-    `<path d="${esc(line)}"/><text x="${x}" y="${y}" dy=".32em" text-anchor="${x<340?'end':'start'}">${esc(name)}</text>`).join('');
-  const dots=regions.flatMap(r=>r.points).map(([x,y])=>
-    `<circle cx="${x}" cy="${y}" r="4" stroke="#ffdb77" stroke-width="2.4" fill="#fffae9"/>`).join('');
-  return `<div class="wide map-settings">
-    <div class="map-options">
-      ${sw(home?'showPresence':'showCompanyMap',home?'Show on homepage':'Show in company banner')}
-      ${sw('showStates','State and territory names')}${sw('showPoints','Location markers')}
-      <p class="hint">The dots are illustrative. Hide location markers to show regional coverage alone.</p>
+  const switches=`<div class="map-options">
+    ${sw(home?'showPresence':'showCompanyMap',home?'Show on homepage':'Show in company banner')}
+    ${sw('showStates','State and territory names')}${sw('showPoints','Location markers')}
+  </div>`;
+  const sample=`<div class="map-sample">
+    ${home?'<p id="preview-title"></p>':''}
+    <div class="map-graphic">
+      <img src="/company/india-dotted-small.svg" width="680" height="456" alt="Preview of the India map">
+      <svg viewBox="0 0 680 456" aria-hidden="true"></svg>
+      <div class="map-legend"></div>
     </div>
-    <div class="map-sample">
-      ${home?'<p id="preview-title"></p>':''}
-      <div class="map-graphic">
-        <img src="/company/india-dotted-small.svg" width="680" height="456" alt="Preview of the India map">
-        <svg viewBox="0 0 680 456" aria-hidden="true">
-          <g class="state-names">${labels}</g><g class="state-points">${dots}</g>
-        </svg>
+    <span class="map-off">Hidden on the website</span>
+  </div>`;
+  return home?sample+switches:`<div class="wide map-settings">${switches}${sample}</div>`;
+}
+
+function coveragePanel(){
+  return `<div class="wide coverage">
+    <div class="state-add">
+      <label class="field"><span>State or union territory</span><select id="new-state" aria-label="State or union territory"></select></label>
+      <button class="btn primary" type="button" id="add-state">${ic('Plus',16)}Add state</button>
+    </div>
+    <div id="states" role="group" aria-label="Selected states and territories"></div>
+    <div id="district-editor">
+      <div class="district-heading">
+        <h3 id="active-state"></h3>
+        <button type="button" id="remove-state">${ic('Trash2',16)}Remove state</button>
       </div>
-      <span class="map-off">Hidden on the website</span>
+      <label class="field"><input id="district-search" type="search" aria-label="Search districts" placeholder="Search districts" autocomplete="off"></label>
+      <div class="district-tools">
+        <span id="district-count" aria-live="polite"></span>
+        <button type="button" id="select-districts">Select all</button>
+        <button type="button" id="clear-districts">Clear</button>
+      </div>
+      <div id="districts" role="group" aria-labelledby="active-state"></div>
+      <p class="hint" id="no-districts" hidden>No matching districts</p>
     </div>
+    <p class="hint" id="no-states" hidden>Add a state to highlight it on the map, then choose its districts.</p>
+    <small>Approximate locations from <a href="https://bharatlas.com/view/lgd_districts" target="_blank" rel="noopener">LGD via Bharatlas</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></small>
   </div>`;
 }
+
+let activeState;
+function bindCoverage(renderMap){
+  const rows=sectionData.coverage, select=$('#new-state'), search=$('#district-search');
+  const region=id=>db.mapRegions.find(r=>r.id===id);
+  const choices=$('#states'), list=$('#districts');
+  let current=rows.find(row=>row.state===activeState)||rows[0];
+  const count=()=>{
+    const n=current.districts.length;
+    $('#district-count').textContent=n+' of '+region(current.state).districts.length+' selected';
+    choices.querySelector('[aria-pressed="true"] small').textContent=n;
+  };
+  function filter(){
+    const request=clean(search.value);
+    let matched=0;
+    for(const label of list.children){
+      label.hidden=!clean(label.textContent).includes(request);
+      if(!label.hidden)matched++;
+    }
+    $('#no-districts').hidden=matched!==0;
+    $('#select-districts').textContent=request?'Select results':'Select all';
+    $('#clear-districts').title=request?'Clear matching districts':'Clear all districts in this state';
+    $('#select-districts').disabled=$('#clear-districts').disabled=!matched;
+    list.scrollTop=0;
+  }
+  function showDistricts(){
+    $('#district-editor').hidden=!current;
+    $('#no-states').hidden=!!current;
+    activeState=current?.state;
+    if(!current)return;
+    const active=region(current.state);
+    $('#active-state').textContent=active.name;
+    search.value='';
+    list.innerHTML=active.districts.map(d=>`<label>
+      <input type="checkbox" value="${esc(d.id)}" ${current.districts.includes(d.id)?'checked':''}>
+      <span>${esc(d.name)}</span></label>`).join('');
+    count();filter();
+  }
+  function drawStates(){
+    const available=db.mapRegions.filter(r=>!rows.some(row=>row.state===r.id));
+    select.innerHTML=options([['',available.length?'Choose a state':'All states added'],...available.map(r=>[r.id,r.name])],'');
+    select.disabled=!available.length;
+    $('#add-state').disabled=true;
+    choices.innerHTML=rows.map(row=>`<button type="button" aria-pressed="${row===current}" data-state="${esc(row.state)}">
+      ${esc(region(row.state).name)} <small>${row.districts.length}</small></button>`).join('');
+    showDistricts();
+    const selected=choices.querySelector('[aria-pressed="true"]');
+    if(selected)choices.scrollTop=Math.max(0,selected.offsetTop+selected.offsetHeight-choices.clientHeight+5);
+  }
+  select.onchange=()=>{$('#add-state').disabled=!select.value};
+  $('#add-state').onclick=()=>{
+    if(!select.value)return;
+    current={state:select.value,districts:[]};
+    rows.push(current);
+    drawStates();dirtyState();renderMap();
+    choices.lastElementChild.focus({preventScroll:true});
+  };
+  choices.onclick=e=>{
+    const chip=e.target.closest('[data-state]');
+    if(!chip)return;
+    current=rows.find(row=>row.state===chip.dataset.state);
+    for(const button of choices.children)button.setAttribute('aria-pressed',String(button===chip));
+    showDistricts();
+  };
+  $('#remove-state').onclick=async()=>{
+    if(!current)return;
+    if(current.districts.length&&!await ask('Remove '+region(current.state).name+'?',
+      'Saving will remove this state and all its location markers from both maps.','Remove state',true))return;
+    const i=rows.indexOf(current);
+    rows.splice(i,1);
+    current=rows[i]||rows[i-1];
+    drawStates();dirtyState();renderMap();
+    (choices.querySelector('[aria-pressed="true"]')||select).focus({preventScroll:true});
+  };
+  search.oninput=filter;
+  search.onkeydown=e=>{if(e.key==='Enter')e.preventDefault()};
+  function update(){
+    current.districts=[...list.querySelectorAll('input:checked')].map(input=>input.value);
+    dirtyState();count();renderMap();
+  }
+  function setVisible(checked){
+    for(const input of list.querySelectorAll('label:not([hidden]) input'))input.checked=checked;
+    update();
+  }
+  list.onchange=update;
+  $('#select-districts').onclick=()=>setVisible(true);
+  $('#clear-districts').onclick=()=>setVisible(false);
+  drawStates();
+}
+
 function bindMap(home){
   const fields=$('#editor').elements;
-  const preview=()=>{
+  function paint(){
+    const {labels,list,shape,points}=db.mapPreview||presenceLayout(db.mapRegions,
+      home?sectionData.coverage:db.site.presence.coverage);
+    const names=fields.showStates.checked?labels:[];
+    const radius=points.length>150?2.5:points.length>60?3.4:4.25;
+    $('.map-graphic svg').innerHTML=`<defs>
+      <pattern id="active-dots" width="5.65" height="10" patternUnits="userSpaceOnUse" patternTransform="scale(4)">
+        <rect width="5.65" height="10" fill="#104453"/>
+        <g fill="#53f1d8"><circle cx="2.825" cy="2.5" r="1.62"/><circle cy="7.5" r="1.62"/><circle cx="5.65" cy="7.5" r="1.62"/></g>
+      </pattern>
+      <g id="map-pin">
+        <circle r="${radius*1.6}" fill="#01264b" fill-opacity=".38"/>
+        <circle r="${radius}" fill="#ffdb77" stroke="#704821" stroke-width="1.1"/>
+        <circle r="${radius*.58}" fill="#fffae9"/>
+      </g>
+    </defs>
+    ${shape?`<path d="${esc(shape)}" transform="scale(.25)" fill="url(#active-dots)"/>`:''}
+    <g class="state-names">${list?'':names.map(({name,line,x,y})=>
+      `<path d="${esc(line)}"/><text x="${x}" y="${y}" dy=".32em" text-anchor="${x<340?'end':'start'}">${esc(name)}</text>`).join('')}</g>
+    <g class="state-points">${fields.showPoints.checked?points.map(([x,y])=>
+      `<use href="#map-pin" x="${x}" y="${y}"/>`).join(''):''}</g>`;
+    $('.map-legend').textContent=list?names.map(r=>r.name).join('  ·  '):'';
+  }
+  function preview(){
     $('.map-sample').classList.toggle('off',!fields[home?'showPresence':'showCompanyMap'].checked);
-    $('.state-names').classList.toggle('off',!fields.showStates.checked);
-    $('.state-points').classList.toggle('off',!fields.showPoints.checked);
     if(home){
       const words=fields.heading.value.replace(/\.+(?=\s|$)/g,'').trim().split(/\s+/);
       const last=document.createElement('em');
       last.textContent=words.pop();
       $('#preview-title').replaceChildren(words.join(' ')+(words.length?' ':''),last);
     }
-  };
-  $('#editor').addEventListener('input',preview);
-  preview();
+  }
+  $('#editor').addEventListener('input',e=>{
+    if(e.target.name==='showStates'||e.target.name==='showPoints')paint();
+    if(e.target.name)preview();
+  });
+  if(home)bindCoverage(paint);
+  paint();preview();
 }
 function categoryPanel(label,i){
   const items=db.categoryPhotos[i], selected=sectionData['product'+i];
@@ -698,7 +832,9 @@ function settings(){
       ['One','Two','Three'].map((n,i)=>full('care'+n,'Point '+(i+1))+copy('care'+n+'Text','Description',2)).join('')+pic('careImage','Section image','careAlt'));
   }else if(key==='presence'){
     html=block('Our Presence',full('heading','Section heading',{max:60})+mapPanel(sw,true),
-      'This section follows About Us on the homepage. The Company Information banner has its own map settings.');
+      'Homepage preview and display settings.','presence-preview')+
+      block('States and districts',coveragePanel(),
+        'Save to update both maps. Visitors see state names and dots. District names stay here.','presence-choices');
   }else if(key==='categories'){
     html=block('Product Portfolio',f('heading','Heading')+f('link','Button text'))+
       block('Category photos',db.categories.map(categoryPanel).join(''),
@@ -728,7 +864,7 @@ function settings(){
       f('portfolioLink','Portfolio button text',{max:90})+f('storyLink','Story link text',{max:90})+
       f('channelsTitle','Contact heading',{max:90})+f('locationsTitle','Locations heading',{max:90}),
       'The company name, year and addresses come from Contact details. The director’s name and photo come from Leadership.')+
-      block('Banner map',mapPanel(sw,false),'The company banner has no caption. Changing this map leaves the homepage section unchanged.');
+      block('Banner map',mapPanel(sw,false),'These switches affect only the company banner. Locations are shared with Our Presence on the homepage.');
   }else if(key==='brand'){
     html=block('Website logo',img('logo','Logo','logo')+
       '<div class="theme-logos wide"><figure><img alt="Light logo preview"><figcaption>Light mode</figcaption></figure><figure><img alt="Dark logo preview"><figcaption>Dark mode</figcaption></figure></div>',
