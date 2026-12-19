@@ -6,6 +6,7 @@ import { join } from "node:path";
 import type { Product, RetailDetails } from "@/data/products";
 import { company as original } from "@/data/company";
 import { productDownloads } from "@/data/downloads";
+const { prepareSite } = require("./siteSettings.cjs");
 
 export type Site = (typeof import("@/content/defaults.json"))["site"];
 export type Website = { version:number; updated:string; products:Product[]; site:Site; };
@@ -51,15 +52,10 @@ export const content = cache(async (): Promise<Website> => {
     data=existsSync(saved)?JSON.parse(readFileSync(saved,"utf8")):structuredClone(initial) as Website;
   }
   const s=data.site;
-  // Retain custom copy while bringing pre-existing headings up to date.
-  s.hero.headline=s.hero.headline.replace(/^(Care you\s+can )trust(?=\.?\s*$)/i,"$1Trust");
-  s.hero.brandTitle=s.hero.brandTitle.replace(/^Featured brands(?=\.?\s*$)/i,"Featured Brands");
-  s.categories.heading=s.categories.heading.replace(/^Product portfolio(?=\.?\s*$)/i,"Product Portfolio");
-  s.catalogue.portfolioTitle=s.catalogue.portfolioTitle.replace(/^Product portfolio\.?\s*$/i,"Product Portfolio");
-  s.catalogue.visualTitle=s.catalogue.visualTitle.replace(/^Visual aids\.?\s*$/i,"Visual Aids");
-  // Older saved homepages have tabs for the former timed banner.
-  if ("navTitle" in s.hero && s.hero.view === "View products") s.hero.view = initial.site.hero.view;
-  const v=s.visibility={...initial.site.visibility,...s.visibility,showBrands:s.hero.showBrands,showAbout:s.home.showAbout,showCare:s.home.showCare,showWhatsApp:s.company.showWhatsApp};
+  prepareSite(s,initial.site);
+  const v=s.visibility;
+  if(!v.showPresence&&s.hero.link==="/#our-presence")s.hero.link="/";
+  if(!v.showAbout&&s.hero.link==="/#about-us")s.hero.link="/about";
   if(!v.showCare&&s.hero.link==="/#patients-and-doctors")s.hero.link="/about";
   if(!v.categories&&s.hero.link==="/#portfolio")s.hero.link="/product-portfolio";
   // Keep drafts and deleted records off all public routes and client props.

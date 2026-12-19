@@ -4,6 +4,9 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 const sharp = require('sharp');
 const defaults=require('../content/defaults.json');
+const {prepareSite}=require('../lib/siteSettings.cjs');
+const mapRegions=require('../data/indiaPresence.json');
+const categoryPicks=require('../data/homeCategoryPicks.json');
 const visibilityGroups=require('./visibility.json');
 const root = process.cwd();
 function createStore(options={}){
@@ -15,13 +18,7 @@ if(!options.cloud)for(const folder of [dir,historyDir,uploads])fs.mkdirSync(fold
 
 function get(){
   const data=options.website?structuredClone(options.website):fs.existsSync(saved)?JSON.parse(fs.readFileSync(saved,'utf8')):structuredClone(defaults);
-  const s=data.site;
-  // Retire the timed banner controls while preserving custom button labels.
-  if('navTitle' in s.hero && s.hero.view==='View products')s.hero.view=defaults.site.hero.view;
-  delete s.hero.seconds;
-  delete s.hero.navTitle;
-  delete s.hero.navBrands;
-  s.visibility={...defaults.site.visibility,...s.visibility,showBrands:s.hero.showBrands,showAbout:s.home.showAbout,showCare:s.home.showCare,showWhatsApp:s.company.showWhatsApp};
+  prepareSite(data.site,defaults.site);
   return data;
 }
 const rules=new Map(fs.readFileSync(path.join(root,'public','_redirects'),'utf8').trim().split(/\r?\n/).filter(line=>line.startsWith('/')).map(l=>l.split(/\s+/).slice(0,2)));
@@ -93,12 +90,23 @@ function history(){
   if(options.history)return options.history.map(x=>x.key);
   return fs.readdirSync(historyDir).filter(n=>/^\d{10}\.json$/.test(n)).sort().reverse();
 }
+function categoryPhotos(state,category){
+  if(!state.site.visibility.photo)return [];
+  const choices=state.products.filter(p=>p.status==='visible'&&p.category===category&&
+    !p.hidden?.category&&!p.hidden?.name&&!p.hidden?.photo&&p.productImages?.[0]?.src);
+  const preferred=categoryPicks[category];
+  return choices.sort((a,b)=>Number(b.slug===preferred)-Number(a.slug===preferred)).map(p=>{
+    const photo=p.productImages[0].src;
+    return {slug:p.slug,name:p.brandName,src:photo.startsWith('/media/')?photo.replace(/\.jpg$/,'.webp'):'/catalog/photos/'+p.path+'.webp'};
+  });
+}
 function view(state){
   const log=options.history?options.history.slice(0,25).map(({key,label,time})=>({key,label,time})):history().slice(0,25).map(f=>{
     const {label,time}=JSON.parse(fs.readFileSync(path.join(historyDir,f),'utf8'));
     return {label,time,key:f};
   });
-  return {...state,history:log,original:defaults.site,visibilityGroups};
+  return {...state,history:log,original:defaults.site,visibilityGroups,mapRegions,
+    categoryPhotos:state.categories.map(category=>categoryPhotos(state,category))};
 }
 function commit(before,after,label){
   after.version=before.version+1;
@@ -185,7 +193,13 @@ function section(key,input,state){
   check(Object.hasOwn(defaults.site,key)&&input&&typeof input==='object');
   const schema=defaults.site[key], old=state.site[key], result={};
   for(const [name,original] of Object.entries(schema)){
-    const v=input[name];
+    // Keep new settings when a form was opened before the last deployment.
+    const v=Object.hasOwn(input,name)?input[name]:old[name];
+    if(key==='categories'&&/^product[0-6]$/.test(name)){
+      const category=state.categories[Number(name.slice(-1))];
+      check(v===''||v===old[name]||categoryPhotos(state,category).some(p=>p.slug===v),'Choose an available photo for '+category+'.');
+      result[name]=v;continue;
+    }
     if(typeof original==='boolean'){check(typeof v==='boolean');result[name]=v;continue}
     if(typeof original==='number'){check(Number.isFinite(v)&&v>=1&&v<=60,'Choose a duration from 1 to 60 seconds.');result[name]=v;continue}
     if(mediaKeys.test(name)){
@@ -196,21 +210,35 @@ function section(key,input,state){
       check(v===''||v===old[name]||state.products.some(p=>p.slug===v&&p.status==='visible'),'Choose a visible product.');
       result[name]=v;continue;
     }
-    result[name]=text(v,policyKeys[key]?4500:1500);
+    const limit=key==='presence'&&name==='heading'?60:name==='directorMessage'?3000:
+      name==='messageTitle'||key==='profile'&&name!=='intro'?90:policyKeys[key]?4500:1500;
+    result[name]=text(v,limit);
+    if(key==='presence'&&name==='heading'||name==='messageTitle'||key==='profile'&&name.endsWith('Title')){
+      check(/[^\s.]/.test(v),'Enter a heading with visible text.');
+    }
     if(['blue','teal','footer'].includes(name))check(/^#[a-fA-F0-9]{6}$/.test(v),'Please select a valid colour.');
   }
   if(key==='hero'){
     state.site.visibility.showBrands=result.showBrands;
-    check(['/about','/product-portfolio','/doctor-presentation','/#portfolio','/#patients-and-doctors'].includes(result.link),'Choose a page for the button.');
+    check(['/about','/product-portfolio','/doctor-presentation','/#portfolio','/#our-presence','/#about-us','/company-info','/contact','/#patients-and-doctors'].includes(result.link),'Choose a page for the button.');
     check(['models','photos'].includes(result.mode));
     const selected=[result.featuredA,result.featuredB,result.featuredC].filter(Boolean);
     if(result.mode==='photos'&&result.showBrands){
       check(selected.some(id=>state.products.some(p=>p.status==='visible'&&p.slug===id)),'Choose at least one visible product.');
       check(new Set(selected).size===selected.length,'Choose each product only once.');
     }
+    check(result.link!=='/#our-presence'||state.site.presence.showPresence,'The Our Presence section is hidden.');
+    check(result.link!=='/#about-us'||state.site.home.showAbout,'The About Us preview is hidden.');
+    check(result.link!=='/#portfolio'||state.site.visibility.categories,'Product categories are hidden.');
     check(result.link!=='/#patients-and-doctors'||state.site.home.showCare,'The patients and doctors section is hidden.');
   }
-  if(key==='home'&&!result.showCare && state.site.hero.link==='/#patients-and-doctors')check(false,'Change the hero button link before hiding this section.');
+  if(key==='home'||key==='presence'||key==='visibility'){
+    const links={showPresence:'/#our-presence',showAbout:'/#about-us',showCare:'/#patients-and-doctors',categories:'/#portfolio'};
+    for(const [field,destination] of Object.entries(links)){
+      if(result[field]===false&&state.site.visibility[field]&&state.site.hero.link===destination)
+        check(false,'Change the opening banner button link before hiding this section.');
+    }
+  }
   if(key==='company'){
     check(/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(result.email),'Check the email address.');
     for(const k of ['phone','whatsapp'])check(/^\+?[\d ()-]+$/.test(result[k])&&/^[1-9]\d{7,14}$/.test(result[k].replace(/\D/g,'')),'Enter a number including the country code.');
@@ -220,10 +248,13 @@ function section(key,input,state){
   if(key==='visibility'){
     state.site.home.showAbout=result.showAbout;
     state.site.home.showCare=result.showCare;
+    state.site.presence.showPresence=result.showPresence;
+    state.site.profile.showCompanyMap=result.showCompanyMap;
     state.site.hero.showBrands=result.showBrands;
     state.site.company.showWhatsApp=result.showWhatsApp;
   }
   state.site[key]=result;
+  prepareSite(state.site,defaults.site);
 }
 function action(cmd,actor){
   const before=get();
@@ -252,7 +283,7 @@ function action(cmd,actor){
     p.updated=new Date().toISOString();
   }else if(cmd.op==='section'){
     section(cmd.key,cmd.value,state);
-    label='Changed '+({visibility:'site visibility',hero:'hero banner',home:'home sections',categories:'product categories',about:'About us',principles:'mission and vision',company:'contact details',brand:'branding',catalogue:'portfolio and visual aids',documents:'downloads',privacy:'privacy policy',terms:'terms and conditions',cookies:'cookie policy'})[cmd.key];
+    label='Changed '+({visibility:'site visibility',hero:'hero banner',home:'home sections',presence:'Our Presence',profile:'Company Information',categories:'product categories',about:'About us',principles:'mission and vision',company:'contact details',brand:'branding',catalogue:'portfolio and visual aids',documents:'downloads',privacy:'privacy policy',terms:'terms and conditions',cookies:'cookie policy'})[cmd.key];
   }else if(cmd.op==='revert'){
     check(history().includes(cmd.key),'Revision no longer available.');
     const entry=options.history?{data:options.restore}:JSON.parse(fs.readFileSync(path.join(historyDir,cmd.key),'utf8'));

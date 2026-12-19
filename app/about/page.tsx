@@ -16,6 +16,7 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 export default async function AboutUs(){
   const company=await companyInfo(), {about,principles,company:c,visibility:v}=(await content()).site;
+  const paragraphs = about.directorMessage.trim().split(/\n\s*\n/);
   return <div className="care">
     <Motion/>
     {v.aboutHero?<section className="pc-about-hero" aria-labelledby="company-name">
@@ -49,13 +50,14 @@ export default async function AboutUs(){
           <h2 id="leadership-label">{headingText(company.director)}</h2><p className="pc-body">{about.role}</p>
         </div>
       </div>
-      <div className="pc-director-note" data-rise>
-        <h3>A Message from the <em>Director</em></h3>
+      {v.directorMessage && <div className="pc-director-note" data-rise>
+        <h3><Title text={about.messageTitle}/></h3>
         <blockquote className="pc-body">
-          <p>&ldquo;Since 1999, our journey at Macron Health Care has been guided by a simple belief that every family deserves access to quality medicines they can trust.</p>
-          <p>I am grateful to the healthcare professionals, business partners and our dedicated team who have been part of this journey. As we move forward, my commitment remains to uphold the highest standards of quality, integrity and service, while keeping the well-being of every patient at the heart of our work.&rdquo;</p>
+          {paragraphs.map((paragraph,i) => <p key={i}>
+            {i === 0 && "“"}{paragraph}{i === paragraphs.length - 1 && "”"}
+          </p>)}
         </blockquote>
-      </div>
+      </div>}
     </section>}
   </div>
 }

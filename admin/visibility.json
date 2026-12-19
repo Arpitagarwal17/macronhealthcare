@@ -3,9 +3,10 @@
     "hero": "Hero banner",
     "intro": "Hero introduction",
     "cta": "Hero button",
-    "showBrands": "Featured brands",
-    "categories": "Portfolio section",
-    "showAbout": "About us preview",
+    "showBrands": "Featured Brands",
+    "categories": "Product Portfolio",
+    "showAbout": "About Us preview",
+    "showPresence": "Our Presence section",
     "showCare": "Patients and doctors"
   },
   "Products and visual aids": {
@@ -33,6 +34,7 @@
     "vision": "Our vision",
     "values": "Our values",
     "leadership": "Leadership",
+    "directorMessage": "Director’s message",
     "portrait": "Director photo"
   },
   "Navigation": {
@@ -41,7 +43,7 @@
     "navAbout": "About us",
     "navProducts": "Products",
     "navVisual": "Visual aids",
-    "search": "Product search"
+    "search": "Product search and suggestions"
   },
   "Contact and company": {
     "showWhatsApp": "Floating WhatsApp button",
@@ -50,8 +52,9 @@
     "contactEmail": "Contact email",
     "contactChat": "Contact WhatsApp",
     "locations": "Business addresses",
-    "maps": "Map links",
-    "registration": "GSTIN",
+    "maps": "Jaipur map and links",
+    "showCompanyMap": "Company Information map",
+    "registration": "GSTIN in search metadata",
     "tagline": "Tagline",
     "year": "Established year"
   },

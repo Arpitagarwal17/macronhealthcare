@@ -1,4 +1,5 @@
 .company {
+  overflow-wrap: anywhere;
   --ink: var(--mc-deep, #052857);
   --teal: var(--macron-teal);
   color: var(--ink);
@@ -31,6 +32,14 @@
   grid-template-columns: 49% 53%;
   padding-block: clamp(20px, 1.65vw, 34px) clamp(58px, 5.4vw, 88px);
 }
+.heroLayout > .intro:only-child {
+  grid-column: 1 / -1;
+  text-align: center;
+  justify-items: center;
+  padding-block: clamp(30px, 5vw, 80px);
+}
+.intro:only-child :is(.kicker, .actions) { justify-content: center; }
+.intro:only-child .summary { margin-inline: auto; }
 .intro {
   padding-block: 24px;
   min-width: 0;

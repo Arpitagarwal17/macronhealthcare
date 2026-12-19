@@ -1480,9 +1480,22 @@
       "careThree": "Responsible service",
       "careThreeText": "We aim to act with integrity, listen carefully and build lasting professional relationships."
     },
+    "presence": {
+      "showPresence": true,
+      "heading": "Our Presence",
+      "showStates": true,
+      "showPoints": true
+    },
     "categories": {
       "heading": "Product Portfolio",
       "link": "View all products",
+      "product0": "",
+      "product1": "",
+      "product2": "",
+      "product3": "",
+      "product4": "",
+      "product5": "",
+      "product6": "",
       "image0": "/care/tablets.webp",
       "image1": "/care/capsules.webp",
       "image2": "/care/syrups.webp",
@@ -1501,6 +1514,8 @@
       "director": "Mr. RB Gupta",
       "role": "Company Director",
       "portrait": "/stories/about-5-director.webp",
+      "messageTitle": "A Message from the Director",
+      "directorMessage": "Since 1999, our journey at Macron Health Care has been guided by a simple belief that every family deserves access to quality medicines they can trust.\n\nI am grateful to the healthcare professionals, business partners and our dedicated team who have been part of this journey. As we move forward, my commitment remains to uphold the highest standards of quality, integrity and service, while keeping the well-being of every patient at the heart of our work.",
       "description": "Macron Health Care is an Indian pharmaceutical company established in 1999."
     },
     "principles": {
@@ -1530,6 +1545,16 @@
       "address1": "S.P.O.: 2, Nanawati Society, 1st Floor, Ambrai Bari, Ahmedabad, Gujarat",
       "city2": "Jaipur",
       "address2": "78, Basement Floor, SBBJ Officer's Colony, New Sanganer Road, Near Mansarovar Metro Station, Jaipur - 302020, Rajasthan, India"
+    },
+    "profile": {
+      "intro": "We serve families across India with medicines, nutritional supplements and Ayurvedic products.",
+      "portfolioLink": "Product Portfolio",
+      "storyLink": "Our story",
+      "channelsTitle": "Get in touch",
+      "locationsTitle": "Our locations",
+      "showCompanyMap": true,
+      "showStates": true,
+      "showPoints": true
     },
     "brand": {
       "logo": "/care/macron-blue.svg",
@@ -1588,6 +1613,7 @@
       "showBrands": true,
       "categories": true,
       "showAbout": true,
+      "showPresence": true,
       "showCare": true,
       "mrp": true,
       "packSize": true,
@@ -1611,6 +1637,7 @@
       "vision": true,
       "values": true,
       "leadership": true,
+      "directorMessage": true,
       "portrait": true,
       "logo": true,
       "navHome": true,
@@ -1624,6 +1651,7 @@
       "contactEmail": true,
       "contactChat": true,
       "locations": true,
+      "showCompanyMap": true,
       "maps": true,
       "registration": true,
       "tagline": true,

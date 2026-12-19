@@ -18,13 +18,14 @@ const size=12;
 const pages=[
   ['products','Products','Package','/product-portfolio'],
   ['hero','Home page','House','/'],['about','About us','Building2','/about'],
-  ['company','Contact details','Phone','/contact'],['documents','Portfolio & PDFs','Files','/product-portfolio'],
+  ['company','Contact & company','Phone','/contact'],['documents','Portfolio & PDFs','Files','/product-portfolio'],
   ['visibility','Visibility','Eye','/'],['brand','Appearance','Palette','/'],['privacy','Policies','ShieldCheck','/privacy-policy'],
   ['history','Change history','History','/'],['team','Staff access','UsersRound','/'],['account','My account','CircleUserRound','/']
 ];
 const groups={
   documents:[['documents','PDF downloads'],['catalogue','Portfolio & Visual Aids']],
-  hero:[['hero','Hero & featured brands'],['home','Home sections'],['categories','Categories']],
+  hero:[['hero','Banner & brands'],['categories','Product categories'],['home','Home sections'],['presence','Our Presence']],
+  company:[['company','Contact details'],['profile','Company Information']],
   about:[['about','Story & leadership'],['principles','Mission & vision']],
   privacy:[['privacy','Privacy policy'],['terms','Terms & conditions'],['cookies','Cookie policy']]
 };
@@ -65,7 +66,7 @@ const basePath='/admin';
 const owner=()=>db?.me?.role==='owner';
 const can=k=>owner()||!!db?.me?.permissions.includes(k);
 const editExisting=()=>['details','pricing','media','seo','publish'].some(can);
-const sectionRights={hero:'home',home:'home',categories:'home',about:'about',principles:'about',company:'company',documents:'documents',catalogue:'catalogue',brand:'brand',visibility:'visibility',privacy:'policies',terms:'policies',cookies:'policies'};
+const sectionRights={hero:'home',home:'home',presence:'home',categories:'home',about:'about',principles:'about',company:'company',profile:'company',documents:'documents',catalogue:'catalogue',brand:'brand',visibility:'visibility',privacy:'policies',terms:'policies',cookies:'policies'};
 function allowedPage(id){
   if(id==='account')return true;
   if(id==='team'||id==='invite'||id==='member'||id==='history')return owner();
@@ -303,7 +304,9 @@ function draw(){
   if(route==='cookies')href='/cookie-policy';
   if(route==='principles')href='/about#quality';
   if(route==='principles'&&!['mission','vision','values'].some(k=>db.site.visibility[k]))href='/about';
-  if(route==='home')href=db.site.home.showAbout?'/#our-work':'/';
+  if(route==='home')href=db.site.home.showAbout?'/#about-us':db.site.home.showCare?'/#patients-and-doctors':'/';
+  if(route==='presence')href=db.site.presence.showPresence?'/#our-presence':'/';
+  if(route==='profile')href='/company-info';
   if(route==='categories')href=db.site.visibility.categories?'/#portfolio':'/';
   if(editor)title=editing?'Edit product':'Add product';
   sectionKey=Object.hasOwn(sectionRights,route)?route:null;
@@ -328,6 +331,8 @@ function draw(){
       ${groups[active]?.filter(([id])=>allowedPage(id)).length>1?`<div class="tabs sections">${groups[active].filter(([id])=>allowedPage(id)).map(([id,label])=>`<a href="#${id}" ${id===route?'aria-current="page"':''}>${label}</a>`).join('')}</div>`:''}
       <div id="body"></div></div>
     </main>`;
+  const selectedTab=$('.tabs.sections [aria-current="page"]');
+  if(selectedTab)selectedTab.parentElement.scrollLeft=Math.max(0,selectedTab.offsetLeft-selectedTab.parentElement.offsetLeft-16);
   document.title=title+' · Macron admin';
   if(editor)productEditor();
   else if(sectionKey)settings();
@@ -426,6 +431,8 @@ function paintMedia(el){
     btn('pick:'+name,'Upload','Replace','subtle')+
     (sectionKey?(pdf&&!file?view(src,'Open PDF','subtle'):'')+(file?btn('undo:'+name,'RotateCcw','Undo','subtle'):''):btn('remove:'+name,'Trash2','Remove','subtle remove')):
     (src?btn('undo:'+name,'RotateCcw','Undo removal','subtle'):'');
+  if(sectionKey==='categories')paintCategory(el);
+  if(sectionKey==='brand')paintBrand(current);
 }
 function chooseFile(el,file){
   if(!file||busy)return;
@@ -583,6 +590,74 @@ function productEditor(){
   }
   bindForm();
 }
+function mapPanel(sw,home) {
+  const regions=db.mapRegions;
+  const labels=regions.map(({name,line,x,y})=>
+    `<path d="${esc(line)}"/><text x="${x}" y="${y}" dy=".32em" text-anchor="${x<340?'end':'start'}">${esc(name)}</text>`).join('');
+  const dots=regions.flatMap(r=>r.points).map(([x,y])=>
+    `<circle cx="${x}" cy="${y}" r="4" stroke="#ffdb77" stroke-width="2.4" fill="#fffae9"/>`).join('');
+  return `<div class="wide map-settings">
+    <div class="map-options">
+      ${sw(home?'showPresence':'showCompanyMap',home?'Show on homepage':'Show in company banner')}
+      ${sw('showStates','State and territory names')}${sw('showPoints','Location markers')}
+      <p class="hint">The dots are illustrative. Hide location markers to show regional coverage alone.</p>
+    </div>
+    <div class="map-sample">
+      ${home?'<p id="preview-title"></p>':''}
+      <div class="map-graphic">
+        <img src="/company/india-dotted-small.svg" width="680" height="456" alt="Preview of the India map">
+        <svg viewBox="0 0 680 456" aria-hidden="true">
+          <g class="state-names">${labels}</g><g class="state-points">${dots}</g>
+        </svg>
+      </div>
+      <span class="map-off">Hidden on the website</span>
+    </div>
+  </div>`;
+}
+function bindMap(home){
+  const fields=$('#editor').elements;
+  const preview=()=>{
+    $('.map-sample').classList.toggle('off',!fields[home?'showPresence':'showCompanyMap'].checked);
+    $('.state-names').classList.toggle('off',!fields.showStates.checked);
+    $('.state-points').classList.toggle('off',!fields.showPoints.checked);
+    if(home){
+      const words=fields.heading.value.replace(/\.+(?=\s|$)/g,'').trim().split(/\s+/);
+      const last=document.createElement('em');
+      last.textContent=words.pop();
+      $('#preview-title').replaceChildren(words.join(' ')+(words.length?' ':''),last);
+    }
+  };
+  $('#editor').addEventListener('input',preview);
+  preview();
+}
+function categoryPanel(label,i){
+  const items=db.categoryPhotos[i], selected=sectionData['product'+i];
+  const options=[['',items.length?'Automatic · '+items[0].name:'Automatic · Standard illustration'],
+    ...items.map(p=>[p.slug,p.name])];
+  if(selected&&!items.some(p=>p.slug===selected))options.push([selected,'Unavailable · using automatic photo']);
+  const picker=field(label+' product','product'+i,selected,{choices:options,required:false});
+  return `<div class="category-option">${uploadBox('image'+i,label,'image')}${picker}</div>`;
+}
+function paintCategory(el){
+  const i=Number(el.dataset.field.slice(-1)),picker=$('#editor').elements['product'+i];
+  const items=db.categoryPhotos[i],product=items.find(p=>p.slug===picker.value)||items[0];
+  const auto=el.dataset.src.startsWith('/care/')&&!stash.has(el.dataset.field);
+  picker.disabled=!auto;
+  if(auto&&product){
+    const image=el.querySelector('.drop img');
+    image.src=product.src;
+    image.alt=product.name;
+  }
+  if(!auto&&!stash.has(el.dataset.field)){
+    el.querySelector('.mfoot').insertAdjacentHTML('beforeend',btn('auto:'+el.dataset.field,'RotateCcw','Use product','subtle'));
+  }
+}
+function paintBrand(src){
+  for(const img of $$('.theme-logos img')){
+    img.src=src;
+    img.classList.toggle('custom',src!=='/care/macron-blue.svg');
+  }
+}
 function settings(){
   const v=sectionData,key=sectionKey;
   const f=(name,label,opts={})=>field(label,name,v[name],opts);
@@ -610,34 +685,54 @@ function settings(){
       ['','No product'],...available.map(p=>[p.slug,sorted(p)]),...((v[k]&&!available.find(p=>p.slug===v[k]))?[[v[k],(lookup(v[k])?.brandName||v[k])+' (hidden)']]:[])
     ],{required:false,wide:true})).join('');
     const originals=['heptamac','lycron-cap','macron-oil-60-ml'].every(slug=>lookup(slug)?.status==='visible');
-    html=block('Opening banner',hero()+f('cta','Button text')+choice('link','Button destination',[['/about','About us'],['/product-portfolio','All products'],['/doctor-presentation','Visual aids'],['/#portfolio','Product categories'],['/#patients-and-doctors','Patients and doctors']])+pic('image','Banner image','alt'))+
-      block('Featured brands',sw('showBrands','Show featured brands below the banner')+
+    html=block('Opening banner',hero()+f('cta','Button text')+choice('link','Button destination',[['/about','About us'],['/product-portfolio','All products'],['/doctor-presentation','Visual aids'],['/#portfolio','Product categories'],['/#about-us','Homepage About Us'],['/#our-presence','Our Presence'],['/#patients-and-doctors','Patients and doctors'],['/company-info','Company Information'],['/contact','Contact Us']])+pic('image','Banner image','alt'))+
+      block('Featured Brands',sw('showBrands','Show featured brands below the banner')+
       `<div class="fields wide" id="carousel-options">${choice('mode','Display style',[['models','3D models'],['photos','Product photos']])}
       <p class="hint wide" id="models-info">${originals?'The 3D carousel uses the original Hepta-Mac, Lycron and Macron Oil models. Select Product photos to feature different products.':'One of the original 3D products is hidden. Available product photos will be used instead.'}</p>
       <div class="fields wide" id="photo-picks">${picks}</div>
       ${f('brandTitle','Section heading')+f('view','Product portfolio button text')}</div>`)+
       block('Search appearance',full('title','Page title')+copy('description','Search description'));
   }else if(key==='home'){
-    html=block('About us preview',sw('showAbout','Show on home page')+full('aboutTitle','Heading')+copy('aboutCopy','Introduction')+full('aboutLink','Button text')+pic('aboutImage','About image','aboutAlt'))+
-      block('Patients and doctors',sw('showCare','Show on home page')+full('careTitle','Heading')+copy('careCopy','Introduction')+
+    html=block('About Us preview',sw('showAbout','Show About Us on homepage')+full('aboutTitle','Heading')+copy('aboutCopy','Introduction')+full('aboutLink','Button text')+pic('aboutImage','About image','aboutAlt'))+
+      block('Patients and doctors',sw('showCare','Show Patients and doctors on homepage')+full('careTitle','Heading')+copy('careCopy','Introduction')+
       ['One','Two','Three'].map((n,i)=>full('care'+n,'Point '+(i+1))+copy('care'+n+'Text','Description',2)).join('')+pic('careImage','Section image','careAlt'));
+  }else if(key==='presence'){
+    html=block('Our Presence',full('heading','Section heading',{max:60})+mapPanel(sw,true),
+      'This section follows About Us on the homepage. The Company Information banner has its own map settings.');
   }else if(key==='categories'){
-    html=block('Product portfolio',f('heading','Heading')+f('link','Button text'))+
-      block('Category images',db.categories.map((label,i)=>img('image'+i,label)).join(''),
-        'Each card uses a visible product photo from its category. The standard illustration appears when no photo is available. Upload a custom image to override the automatic choice.','paired');
+    html=block('Product Portfolio',f('heading','Heading')+f('link','Button text'))+
+      block('Category photos',db.categories.map(categoryPanel).join(''),
+        'Select a visible product for each card or upload a custom image. If a product becomes unavailable, its card uses the automatic photo.','paired');
   }else if(key==='about'){
     html=block('About us banner',hero()+pic('image','Banner image','alt'))+
       block('Our story',full('historyTitle','Heading')+copy('history','Story',5))+
-      block('Leadership',f('director','Name')+f('role','Position')+img('portrait','Portrait')+copy('description','Description'));
+      block('Leadership',f('director','Name')+f('role','Position')+img('portrait','Portrait')+
+        full('messageTitle','Message heading',{max:90})+
+        copy('directorMessage','Director’s message',8,{max:3000,hint:'Separate paragraphs with a blank line. Quotation marks are added on the page.'})+
+        view('/about#leadership','View leadership','subtle'))+
+      block('Search appearance',copy('description','About Us search description'));
   }else if(key==='principles'){
     html=block('About us carousel',f('title','Heading')+timing('Seconds per slide'))+['mission','vision','values'].map(n=>
       block('Our '+n,copy(n,'Text')+pic(n+'Image','Image',n+'Alt'))).join('');
   }else if(key==='company'){
     html=block('Phone and email',f('phone','Phone number',{type:'tel'})+f('email','Email address',{type:'email'})+full('whatsapp','WhatsApp number',{type:'tel',hint:'Include the country code for both phone numbers.'})+sw('showWhatsApp','Show the floating WhatsApp button'))+
-      block('Company details',f('name','Company name')+f('tagline','Tagline')+f('year','Established in',{extra:'pattern="[0-9]{4}"'})+f('gstin','GSTIN'))+
-      block('Contact page',copy('intro','Introduction',2)+[1,2].map(i=>full('city'+i,'City '+i)+copy('address'+i,'Office address',3)).join(''));
+      block('Company details',f('name','Company name')+f('tagline','Tagline')+f('year','Established in',{extra:'pattern="[0-9]{4}"'})+
+        f('gstin','GSTIN',{hint:'Used in search metadata when enabled. It is not a public information card.'}))+
+      block('Contact Us',copy('intro','Introduction',2))+
+      block('Operational depot',full('city2','Depot city')+copy('address2','Depot address')+
+        view('/contact#jaipur','View Jaipur map','subtle'),'Shown first on Contact Us and Company Information. The embedded map uses the Jaipur pin.')+
+      block('Registered office',full('city1','Registered office city')+copy('address1','Registered office address'),
+        'Shown below the operational depot, without a map.');
+  }else if(key==='profile'){
+    html=block('Company Information',copy('intro','Banner introduction')+
+      f('portfolioLink','Portfolio button text',{max:90})+f('storyLink','Story link text',{max:90})+
+      f('channelsTitle','Contact heading',{max:90})+f('locationsTitle','Locations heading',{max:90}),
+      'The company name, year and addresses come from Contact details. The director’s name and photo come from Leadership.')+
+      block('Banner map',mapPanel(sw,false),'The company banner has no caption. Changing this map leaves the homepage section unchanged.');
   }else if(key==='brand'){
-    html=block('Website logo',img('logo','Logo','logo'),'Use a wide logo with a transparent background.')+
+    html=block('Website logo',img('logo','Logo','logo')+
+      '<div class="theme-logos wide"><figure><img alt="Light logo preview"><figcaption>Light mode</figcaption></figure><figure><img alt="Dark logo preview"><figcaption>Dark mode</figcaption></figure></div>',
+      'The original logo adapts to light and dark modes. Custom uploads use a white background for contrast.')+
       block('Website colours',['blue','teal','footer'].map((n,i)=>f(n,['Primary blue','Accent','Footer'][i],{type:'color'})).join(''),'','paints')+
       block('Menu and footer labels',f('home','Home')+f('about','About us')+f('products','Products')+f('visual','Visual aids')+f('company','Company heading')+f('resources','Resources heading'))+
       block('Footer links',f('leadership','Leadership')+f('info','Company information')+f('contact','Contact')+f('privacy','Privacy policy')+f('terms','Terms and conditions')+f('cookies','Cookie policy'));
@@ -652,6 +747,12 @@ function settings(){
   }
   $('#body').innerHTML=`<form id="editor" class="stack settings">${html}<div class="row spread">${btn('default','RotateCcw','Restore original fields','subtle')}<button class="btn primary">${ic('Check')}Save changes</button></div></form>`;
   bindForm();
+  if(key==='presence'||key==='profile')bindMap(key==='presence');
+  if(key==='categories'){
+    for(const el of $$('.category-option .media')){
+      el.closest('.category-option').querySelector('select').onchange=()=>paintMedia(el);
+    }
+  }
   if(key==='visibility'){
     for(const group of document.querySelectorAll('.global-settings')){
       const count=()=>{group.querySelector('summary small').textContent=group.querySelectorAll('input:checked').length+' of '+group.querySelectorAll('input').length+' on'};
@@ -733,6 +834,7 @@ async function save(event){
     if(key){
       for(const [k,before] of Object.entries(sectionData)){
         const control=fields.namedItem(k);
+        if(!control){value[k]=before;continue}
         value[k]=typeof before==='boolean'?control.checked:typeof before==='number'?Number(control.value):values.get(k)??before;
       }
     }else{
@@ -786,6 +888,11 @@ async function runAction(code,el){
     filters.page+=action==='next'?1:-1;list();window.scrollTo(0,0);return;
   }
   if(action==='pick'){$('#upload-'+id).click();return}
+  if(action==='auto'&&sectionKey==='categories'){
+    const media=el.closest('.media');
+    media.dataset.src=db.original.categories[id];
+    paintMedia(media);dirtyState();return;
+  }
   if(action==='undo'||action==='remove'){
     release(id);
     if(action==='remove')stash.set(id,null);

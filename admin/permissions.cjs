@@ -5,9 +5,9 @@ const groups=[
   {title:'Products',fields:{
     create:'Add products as drafts',details:'Edit product details',media:'Photos and visual aids',pricing:'MRP, pack size and GST',publish:'Publish, hide and show details',trash:'Delete and restore products',seo:'Product search titles and descriptions'
   }},
-  {title:'Website',fields:{home:'Home and featured brands',about:'About us',company:'Contact and company details',documents:'Product and MRP PDFs',catalogue:'Portfolio and Visual Aids pages',brand:'Appearance and menus',visibility:'Website visibility',policies:'Privacy, terms and cookies'}}
+  {title:'Website',fields:{home:'Home page, categories and Our Presence',about:'About us',company:'Contact and company details',documents:'Product and MRP PDFs',catalogue:'Portfolio and Visual Aids pages',brand:'Appearance and menus',visibility:'Website visibility',policies:'Privacy, terms and cookies'}}
 ];
-const sections={hero:'home',home:'home',categories:'home',about:'about',principles:'about',company:'company',brand:'brand',visibility:'visibility',documents:'documents',catalogue:'catalogue',privacy:'policies',terms:'policies',cookies:'policies'};
+const sections={hero:'home',home:'home',presence:'home',categories:'home',about:'about',principles:'about',company:'company',profile:'company',brand:'brand',visibility:'visibility',documents:'documents',catalogue:'catalogue',privacy:'policies',terms:'policies',cookies:'policies'};
 const keys=groups.flatMap(g=>Object.keys(g.fields));
 const isOwner=u=>u?.role==='owner';
 const allows=(u,key)=>!!u&&typeof key==='string'&&(isOwner(u)||u.permissions.includes(key));
@@ -78,6 +78,9 @@ function filterView(view,u){
     if(!allows(u,'seo')){delete item.seoTitle;delete item.seoDescription}
     return item;
   }):allows(u,'home')?view.products.filter(p=>p.status==='visible').map(({slug,brandName,dosageForm,status})=>({slug,brandName,dosageForm,status})):[];
-  return {site,original,products,version:view.version,history:[],categories:view.categories,areas:view.areas,visibilityGroups:allows(u,'visibility')?view.visibilityGroups:{}};
+  return {site,original,products,
+    mapRegions:allows(u,'home')||allows(u,'company')?view.mapRegions:undefined,
+    categoryPhotos:allows(u,'home')?view.categoryPhotos:undefined,
+    version:view.version,history:[],categories:view.categories,areas:view.areas,visibilityGroups:allows(u,'visibility')?view.visibilityGroups:{}};
 }
 module.exports={groups,sections,keys,permissions,allows,check,isOwner,authorize,canUpload,filterView};

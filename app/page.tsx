@@ -13,26 +13,17 @@ import Motion from "@/components/story/Motion";
 import NearPicture from "@/components/story/NearPicture";
 import {getProductCategory, productCategories, type ProductCategory} from "@/data/productCategories";
 import type {Product} from "@/data/products";
+import categoryPicks from "@/data/homeCategoryPicks.json";
 import "@/components/story/care.css";
 
-const categoryPicks: Record<ProductCategory, string> = {
-  Tablets: "vtrocef-500",
-  Capsules: "lycron-cap",
-  Syrups: "mactuss",
-  "Dry Syrups": "macroncef-50",
-  Drops: "ferronica-drop",
-  Injections: "m-trox-1500-sb",
-  "Powders & Others": "ppday",
-};
-
-function categoryImage(name: ProductCategory, configured: string, products: Product[]) {
+function categoryImage(name: ProductCategory, configured: string, selected: string, products: Product[]) {
   // Only the built-in illustrations are automatic. Preserve the editor's uploads.
   if (!configured.startsWith("/care/")) return configured;
   const available = products.filter(p =>
     p.productImages?.length && !p.hidden?.name && !p.hidden?.category &&
     (p.category ?? getProductCategory(p.dosageForm)) === name
   );
-  const product = available.find(p => p.slug === categoryPicks[name]) ?? available[0];
+  const product = available.find(p => p.slug === selected) ?? available.find(p => p.slug === categoryPicks[name]) ?? available[0];
   return product ? thumbnailUrl(product, false) : configured;
 }
 
@@ -53,7 +44,7 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 export default async function HomePage(){
-  const {site:{home,hero,company,categories,visibility:v},products}=(await content());
+  const {site:{home,hero,company,categories,presence,visibility:v},products}=(await content());
   const featured=[hero.featuredA,hero.featuredB,hero.featuredC].flatMap(slug=>{
     const p=products.find(p=>p.slug===slug);
     return p&&(p.productImages?.length||p.visualAidImage)?[{slug:p.slug,brand:p.brandName,src:thumbnailUrl(p,!p.productImages?.length)}]:[];
@@ -72,7 +63,7 @@ export default async function HomePage(){
         <nav className="pc-grid" aria-label="Product categories">
           {productCategories.map((name, i) => {
             const configured = categories[`image${i}` as keyof typeof categories];
-            const src = categoryImage(name, configured, products);
+            const src = categoryImage(name, configured, categories[`product${i}` as keyof typeof categories], products);
             const variants = src.startsWith("/catalog/photos/") ? homeSrcSet(src) : undefined;
             // The two bottle photos fill their tile using object-fit:cover.
             const cover = src === "/catalog/photos/mactuss.webp" || src === "/catalog/photos/macroncef-50.webp";
@@ -112,14 +103,14 @@ export default async function HomePage(){
         <Link className="pc-textlink" href="/about">{home.aboutLink} <ArrowRight size={19}/></Link>
       </div>
     </section>}
-    <section id="our-presence" className="pc-presence" aria-labelledby="presence-title">
+    {presence.showPresence && <section id="our-presence" className="pc-presence" aria-labelledby="presence-title">
       <h2 id="presence-title" className="mc-boundary pc-stage-heading" data-rise>
-        <Title text="Our Presence" />
+        <Title text={presence.heading} />
       </h2>
       <div className="pc-presence-map" data-rise>
-        <CompanyPresence loading="lazy" />
+        <CompanyPresence settings={presence} loading="lazy" />
       </div>
-    </section>
+    </section>}
     {home.showCare && <SharedCare />}
   </div>
 }

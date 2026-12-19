@@ -203,6 +203,7 @@
 .pc-presence-map {
   width:min(96%,clamp(520px,92svh,900px));
 }
+.pc-presence h2,.pc-director-note {overflow-wrap:anywhere}
 @media (max-height:540px) and (orientation:landscape) {
   .pc-presence {padding-block:22px 18px;gap:10px}
   .pc-presence-map {width:90svh}
@@ -380,6 +381,7 @@
 }
 .pc-board{--gutter:min(3.15vw,50px);display:grid;grid-template-columns:minmax(0,.94fr) minmax(0,1.06fr);align-items:center;gap:calc(2 * var(--gutter))}
 .pc-person{display:flex;align-items:center;gap:clamp(27px,3vw,55px)}
+.pc-person:only-child{grid-column:1/-1;justify-content:center}
 .pc-portrait{width:42%;flex-shrink:0;border-radius:19px;overflow:hidden}
 .pc-portrait img{display:block;width:100%;aspect-ratio:4/5;object-fit:cover}
 .pc-person h2{font-weight:600;line-height:1.14;font-size:clamp(31px,3.05vw,48px);letter-spacing:-.03em;margin:20px 0 10px}

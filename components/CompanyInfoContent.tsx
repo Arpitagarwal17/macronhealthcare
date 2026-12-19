@@ -10,7 +10,7 @@ function Arrow({ diagonal = false }: { diagonal?: boolean }) {
 }
 
 export default async function CompanyInfoContent() {
-  const { site: { about, visibility: v } } = await content();
+  const { site: { about, profile, visibility: v } } = await content();
   const company = await companyInfo();
   const links = company.contactLinks;
   const channels = [
@@ -42,20 +42,20 @@ export default async function CompanyInfoContent() {
             <p className={styles.kicker}>Company Information</p>
             <h1><Title text={company.displayName} end={2} /></h1>
             <p className={styles.summary}>
-              We serve families across India with medicines, nutritional supplements and Ayurvedic products.
+              {profile.intro}
             </p>
             {(v.navProducts || v.story) && (
               <div className={styles.actions}>
                 {v.navProducts && <Link className={styles.primary} href="/product-portfolio" prefetch={false}>
-                  Product Portfolio <Arrow />
+                  {profile.portfolioLink} <Arrow />
                 </Link>}
                 {v.story && <Link className={styles.story} href="/about#story" prefetch={false}>
-                  Our story <Arrow />
+                  {profile.storyLink} <Arrow />
                 </Link>}
               </div>
             )}
           </div>
-          <CompanyPresence />
+          {profile.showCompanyMap && <CompanyPresence settings={profile} />}
         </div>
       </header>
 
@@ -80,7 +80,7 @@ export default async function CompanyInfoContent() {
         <div className={styles.directory}>
           {channels.length > 0 && (
             <section aria-labelledby="company-contact">
-              <h2 id="company-contact">Get in touch</h2>
+              <h2 id="company-contact">{headingText(profile.channelsTitle)}</h2>
               <ul className={styles.channels}>
                 {channels.map(({ label, image, href, display }) => (
                   <li key={label}>
@@ -101,7 +101,7 @@ export default async function CompanyInfoContent() {
 
           {v.locations && (
             <section aria-labelledby="company-locations">
-              <h2 id="company-locations">Our locations</h2>
+              <h2 id="company-locations">{headingText(profile.locationsTitle)}</h2>
               <div className={styles.offices}>
                 {company.addresses.map(({ city, label, lines, role, map }) => (
                   <article key={label}>
