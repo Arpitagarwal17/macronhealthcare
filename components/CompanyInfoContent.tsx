@@ -2,6 +2,7 @@ import Link from "next/link";
 import { companyInfo, content } from "@/lib/content";
 import { homeSrcSet } from "@/lib/homeImages";
 import { headingText, Title } from "./story/Headline";
+import CompanyPresence from "./CompanyPresence";
 import styles from "./CompanyInfoContent.module.css";
 
 function Arrow({ diagonal = false }: { diagonal?: boolean }) {
@@ -36,10 +37,7 @@ export default async function CompanyInfoContent() {
   return (
     <div className={styles.company}>
       <header className={styles.hero}>
-        <img className={styles.photo} src="/images/macron-doctors-hero-v3.webp"
-          width={1774} height={887} fetchPriority="high"
-          alt="Two clinicians reviewing information on a tablet" />
-        <div className="mc-boundary">
+        <div className={`mc-boundary ${styles.heroLayout}`}>
           <div className={styles.intro}>
             <p className={styles.kicker}>Company Information</p>
             <h1><Title text={company.displayName} end={2} /></h1>
@@ -57,6 +55,7 @@ export default async function CompanyInfoContent() {
               </div>
             )}
           </div>
+          <CompanyPresence />
         </div>
       </header>
 
