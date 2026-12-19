@@ -13,16 +13,34 @@ const points = [
   [302.6, 205.9], [314.3, 170.7], [279.8, 215.7], [338.4, 209.8],
 ] as const;
 
-export default function CompanyPresence({ framed = false }: { framed?: boolean }) {
+// Draw the leaders behind the markers so each line ends at a highlighted point.
+const regions = [
+  { name: "Jammu & Kashmir", x: 213, y: 58, line: "M225 58H277.3" },
+  { name: "Rajasthan", x: 138, y: 125, line: "M150 125H177L204 152.7H217.4" },
+  { name: "Uttar Pradesh", x: 493, y: 53, line: "M481 53H439L351.9 160.2" },
+  { name: "Bihar", x: 544, y: 97, line: "M532 97H504L440 173.6" },
+  { name: "Madhya Pradesh", x: 478, y: 266, line: "M466 266H438L381.8 209.8H338.4" },
+  { name: "Maharashtra", x: 154, y: 266, line: "M166 266H235.5" },
+  { name: "Goa", x: 161, y: 332, line: "M173 332H206L230 313.6H249.5" },
+];
+
+export default function CompanyPresence({ loading = "eager" }: { loading?: "eager" | "lazy" }) {
   return (
-    <figure className={framed ? styles.panel : styles.art}>
+    <figure className={styles.art}>
       <picture>
         <source media="(max-width: 1050px)" srcSet="/company/india-dotted-small.svg" />
         <img src="/company/india-dotted.svg" width={680} height={456}
-          loading={framed ? "lazy" : "eager"} decoding="async" fetchPriority={framed ? "low" : "high"}
-          alt="Illustrative dotted map of India with highlighted locations" />
+          loading={loading} decoding="async" fetchPriority={loading === "lazy" ? "low" : "high"}
+          alt={`Illustrative map of India highlighting ${regions.map(region => region.name).join(", ")}`} />
       </picture>
       <svg aria-hidden="true" viewBox="0 0 680 456" fill="none" focusable="false">
+        {regions.map(({ name, x, y, line }) => (
+          <g key={name}>
+            <path d={line} className={styles.leader} />
+            <text x={x} y={y} textAnchor={x < 340 ? "end" : "start"} dy=".32em"
+              className={styles.area}>{name}</text>
+          </g>
+        ))}
         {points.map(([cx, cy]) => (
           <g key={`${cx}-${cy}`} transform={`translate(${cx} ${cy})`}>
             <circle r="7" fill="#01264b" fillOpacity=".38" />
@@ -31,7 +49,6 @@ export default function CompanyPresence({ framed = false }: { framed?: boolean }
           </g>
         ))}
       </svg>
-      <figcaption className={styles.label}>Our presence</figcaption>
     </figure>
   );
 }

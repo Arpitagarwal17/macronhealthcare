@@ -98,24 +98,28 @@ export default async function HomePage(){
       </div>
     </section>}
     {home.showAbout && <section id="about-us" className="pc-brief mc-boundary pc-pad" aria-labelledby="our-work">
+      <div className="pc-photo" data-rise>
+        <NearPicture>
+          <img src={home.aboutImage} alt={home.aboutAlt} srcSet={homeSrcSet(home.aboutImage)}
+            sizes="(max-width:840px) 96vw, (max-width:1100px) 54vw, (max-width:1526px) 44vw, 666px"
+            loading="lazy" decoding="async" fetchPriority="low" width={1536} height={1024}/>
+        </NearPicture>
+      </div>
       <div className="pc-brief-copy" data-rise>
         <p className="pc-kicker">About us</p>
         <h2 className="pc-display" id="our-work"><Title text={home.aboutTitle}/></h2>
         <p className="pc-body">{home.aboutCopy}</p>
         <Link className="pc-textlink" href="/about">{home.aboutLink} <ArrowRight size={19}/></Link>
       </div>
-      {home.aboutImage === "/stories/generations.webp" ? (
-        <div data-rise><CompanyPresence framed /></div>
-      ) : (
-        <div className="pc-photo" data-rise>
-          <NearPicture>
-            <img src={home.aboutImage} alt={home.aboutAlt} srcSet={homeSrcSet(home.aboutImage)}
-              sizes="(max-width:840px) 96vw, (max-width:1100px) 54vw, (max-width:1526px) 44vw, 666px"
-              loading="lazy" decoding="async" fetchPriority="low" width={1536} height={1024}/>
-          </NearPicture>
-        </div>
-      )}
     </section>}
+    <section id="our-presence" className="pc-presence" aria-labelledby="presence-title">
+      <h2 id="presence-title" className="mc-boundary pc-stage-heading" data-rise>
+        <Title text="Our Presence" />
+      </h2>
+      <div className="pc-presence-map" data-rise>
+        <CompanyPresence loading="lazy" />
+      </div>
+    </section>
     {home.showCare && <SharedCare />}
   </div>
 }

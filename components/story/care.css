@@ -176,6 +176,37 @@
 .pc-brief-copy{max-width:515px}
 .pc-brief em{display:block}
 .pc-brief-copy,.pc-guide-list,.pc-board{text-align:left}
+.pc-presence {
+  --teal:var(--mc-mint);
+  position:relative;
+  isolation:isolate;
+  overflow:hidden;
+  display:grid;
+  grid-template-columns:minmax(0,1fr);
+  justify-items:center;
+  gap:clamp(16px,2.5svh,32px);
+  padding-block:clamp(44px,6.5svh,80px) clamp(36px,5.6svh,70px);
+  color:white;
+  background:radial-gradient(ellipse 52% 86% at 50% 52%,#16486b,transparent 94%),
+    linear-gradient(118deg,#061c38,#0b2c50 50%,#051b36);
+}
+.pc-presence::before {
+  content:"";
+  position:absolute;
+  z-index:-1;
+  inset:-54% -16%;
+  transform:rotate(-14deg);
+  background:repeating-radial-gradient(ellipse 44% 35%,transparent 0 calc(6% - 1px),#85c8ff29 calc(6% - .5px),transparent 6%);
+  mask-image:linear-gradient(90deg,#000 15%,transparent 39% 61%,#000 85%);
+  pointer-events:none;
+}
+.pc-presence-map {
+  width:min(96%,clamp(520px,92svh,900px));
+}
+@media (max-height:540px) and (orientation:landscape) {
+  .pc-presence {padding-block:22px 18px;gap:10px}
+  .pc-presence-map {width:90svh}
+}
 .pc-wait{opacity:0;transform:translateY(12px);transition:transform .55s var(--mc-ease),opacity .5s ease}
 .pc-photo.pc-wait{transform:none}
 .pc-wait.pc-in,.pc-wait:focus-within{opacity:1;transform:none}
