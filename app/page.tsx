@@ -1,5 +1,6 @@
 import { content } from "@/lib/content";
 import { thumbnailUrl } from "@/data/productUrls";
+import { homeSrcSet } from "@/lib/homeImages";
 import { headingText, Title } from "@/components/story/Headline";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -8,6 +9,7 @@ import Hero from "@/components/story/Hero";
 import FeaturedBrands from "@/components/story/FeaturedBrands";
 import SharedCare from "@/components/story/SharedCare";
 import Motion from "@/components/story/Motion";
+import NearPicture from "@/components/story/NearPicture";
 import {getProductCategory, productCategories, type ProductCategory} from "@/data/productCategories";
 import type {Product} from "@/data/products";
 import "@/components/story/care.css";
@@ -70,10 +72,19 @@ export default async function HomePage(){
           {productCategories.map((name, i) => {
             const configured = categories[`image${i}` as keyof typeof categories];
             const src = categoryImage(name, configured, products);
+            const variants = src.startsWith("/catalog/photos/") ? homeSrcSet(src) : undefined;
+            // The two bottle photos fill their tile using object-fit:cover.
+            const cover = src === "/catalog/photos/mactuss.webp" || src === "/catalog/photos/macroncef-50.webp";
+            const sizes = cover
+              ? "(max-width:700px) 52vw, (max-width:1110px) 25vw, (max-width:1526px) 23vw, 345px"
+              : "auto, (max-width:700px) 45vw, (max-width:1110px) 22vw, (max-width:1526px) 21vw, 312px";
             return (
               <div key={name} data-rise className="pc-category" style={{transitionDelay:(i%4)*62+"ms"}}>
                 <Link prefetch={false} href={"/product-portfolio?category="+encodeURIComponent(name)}>
-                  <img src={src} loading="lazy" decoding="async" alt="" width={800} height={450}/>
+                  <NearPicture>
+                    {variants && <source type="image/avif" srcSet={variants} sizes={sizes}/>}
+                    <img src={src} loading="lazy" decoding="async" fetchPriority="low" alt="" width={800} height={450}/>
+                  </NearPicture>
                   <h3>{name}</h3><ArrowUpRight size={18} aria-hidden/>
                 </Link>
               </div>
@@ -87,7 +98,11 @@ export default async function HomePage(){
     </section>}
     {home.showAbout && <section className="pc-brief mc-boundary pc-pad" aria-labelledby="our-work">
       <div className="pc-photo" data-rise>
-        <img src={home.aboutImage} alt={home.aboutAlt} loading="lazy" width={1536} height={1024}/>
+        <NearPicture>
+          <img src={home.aboutImage} alt={home.aboutAlt} srcSet={homeSrcSet(home.aboutImage)}
+            sizes="(max-width:840px) 96vw, (max-width:1100px) 54vw, (max-width:1526px) 44vw, 666px"
+            loading="lazy" decoding="async" fetchPriority="low" width={1536} height={1024}/>
+        </NearPicture>
       </div>
       <div className="pc-brief-copy" data-rise>
         <p className="pc-kicker">About us</p>

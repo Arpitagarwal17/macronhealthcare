@@ -1,6 +1,5 @@
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, Menu, Search, ShoppingBasket, X } from "lucide-react";
 import { usePathname } from "next/navigation";
@@ -9,6 +8,14 @@ import { useBasket } from "@/components/useBasket";
 
 import { useWebsite } from "./WebsiteSettings";
 import ThemeToggle from "./ThemeToggle";
+
+// Only the presentation and basket routes need a live basket subscription.
+function BasketLink() {
+  const {count,isReady}=useBasket();
+  return <Link href="/basket" className="mc-icon mc-basket" aria-label={"Presentation basket, "+(isReady?count:0)+" products"}>
+    <ShoppingBasket size={21}/>{isReady&&count>0&&<span>{count}</span>}
+  </Link>;
+}
 
 export default function Header(){
   const {brand,company,visibility:v}=useWebsite();
@@ -21,7 +28,6 @@ export default function Header(){
   const header=useRef<HTMLElement>(null);
   const search=useRef<HTMLInputElement>(null);
   const trigger=useRef<HTMLButtonElement|null>(null);
-  const {count,isReady}=useBasket();
   const basket=pathname==="/basket"||pathname.startsWith("/doctor-presentation");
   const close=()=>setPanel(null);
   useEffect(()=>setPanel(null),[pathname]);
@@ -44,16 +50,15 @@ export default function Header(){
   return <header className="mc-header" ref={header}>
     <div className="mc-boundary mc-headbar" data-search={panel==="search"}>
       {v.logo?<Link href="/" className="mc-brand" onClick={close} aria-label={company.name+" home"}>
-        <Image src={brand.logo} alt={company.name} width={1168} height={444} priority unoptimized/>
+        <img src={brand.logo} alt={company.name} width={1168} height={444} fetchPriority="high" decoding="async"/>
       </Link>:<span/>}
       <nav className={"mc-nav"+(panel==="menu"?" mc-open":"")} id="main-menu" aria-label="Primary navigation">
-        {navigation.map(([path,label])=><Link key={path} href={path} onClick={close}
+        {navigation.map(([path,label])=><Link key={path} href={path} prefetch={false} onClick={close}
           aria-current={(path==="/"?pathname==="/":pathname===path||pathname.startsWith(path+"/"))?"page":undefined}>{label}</Link>)}
       </nav>
       <div className="mc-tools">
         <ThemeToggle />
-        {basket&&v.aid&&<Link href="/basket" className="mc-icon mc-basket" aria-label={"Presentation basket, "+(isReady?count:0)+" products"}>
-          <ShoppingBasket size={21}/>{isReady&&count>0&&<span>{count}</span>}</Link>}
+        {basket&&v.aid&&<BasketLink/>}
         {v.search&&<><form onSubmit={close} action="/product-portfolio" method="get" role="search" id="product-search" hidden={panel!=="search"}>
           <Search size={18} aria-hidden="true"/>
           <input ref={search} autoComplete="off" type="search" enterKeyHint="search" name="q" placeholder="Search products" aria-label="Search products by name or composition" required />

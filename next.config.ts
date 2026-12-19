@@ -21,6 +21,9 @@ const contentSecurityPolicy = [
 
 const nextConfig: NextConfig = {
   images: { unoptimized:true },
+  // The page and its metadata already share the same content read. Keep the
+  // description, robots directives and canonical URL in the original <head>.
+  htmlLimitedBots: /.*/,
   poweredByHeader:false,
   devIndicators:false,
   experimental:{cpus:4},
@@ -51,6 +54,12 @@ const nextConfig: NextConfig = {
             value:
               "camera=(), microphone=(), geolocation=(), payment=(), usb=(), browsing-topics=()",
           },
+        ],
+      },
+      {
+        source: "/:folder(care|stories|catalog)/:path*",
+        headers: [
+          {key: "Cache-Control", value: "public, max-age=86400, must-revalidate"},
         ],
       },
       {

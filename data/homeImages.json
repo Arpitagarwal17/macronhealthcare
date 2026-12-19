@@ -1,0 +1,13 @@
+{
+  "/care/stage-small1.webp": [640, 840, 1080],
+  "/care/stage1.webp": [1024, 1280, 1680],
+  "/catalog/photos/vtrocef-500.webp": [320, 480, 800],
+  "/catalog/photos/lycron-capsules.webp": [320, 480, 800],
+  "/catalog/photos/mactuss.webp": [320, 480, 800],
+  "/catalog/photos/macroncef-50.webp": [320, 480, 800],
+  "/catalog/photos/ferronica-drops.webp": [320, 480, 800],
+  "/catalog/photos/m-trox-1500-sb.webp": [320, 480, 800],
+  "/catalog/photos/pp-day.webp": [320, 480, 800],
+  "/stories/generations.webp": [512, 768, 1024, 1536],
+  "/stories/doctor-visit.webp": [512, 720, 1024]
+}

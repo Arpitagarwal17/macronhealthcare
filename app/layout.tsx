@@ -4,6 +4,7 @@ import { themeScript } from "@/lib/theme";
 import { WebsiteSettings } from "@/components/WebsiteSettings";
 export const dynamic = "force-dynamic";
 import type { Metadata, Viewport } from "next";
+import { preload } from "react-dom";
 import "./globals.css";
 import Header from "@/components/Header";
 import FloatingWhatsApp from "@/components/FloatingWhatsApp";
@@ -82,6 +83,7 @@ export default async function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  preload("/stories/figtree.woff2", {as:"font", crossOrigin:"anonymous", type:"font/woff2"});
   const {site,version}=(await content());
   const {brand,documents,visibility:v}=site;
   const company=await companyInfo();
@@ -130,7 +132,6 @@ export default async function RootLayout({
     <html style={palette} lang="en-IN" data-scroll-behavior="smooth" suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
-        <link rel="preload" href="/stories/figtree.woff2" as="font" crossOrigin="anonymous" type="font/woff2" />
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{

@@ -7,6 +7,7 @@
     "build": "next build",
     "start": "next start",
     "catalog:thumbnails": "node scripts/catalog-thumbnails.mjs",
+    "home:images": "node scripts/home-images.mjs",
     "check:links": "node scripts/check-links.mjs",
     "check:seo": "node scripts/check-product-seo.mjs",
     "assets:convert-visual-aids": "node scripts/convert-visual-aids-to-jpg.mjs",

@@ -39,9 +39,11 @@ function PreferencesDialog({ initial, current, onDismiss }: {
 
   useEffect(() => {
     const modal = ref.current!;
-    if (!modal.open) modal.showModal();
-    modal.querySelector("h2")?.focus({preventScroll:true});
-    modal.scrollTop = 0;
+    const changingMode = modal.open;
+    if (!changingMode) modal.showModal();
+    const heading = modal.querySelector("h2");
+    if (heading && document.activeElement !== heading) heading.focus({preventScroll:true});
+    if (changingMode) modal.scrollTop = 0;
   }, [mode]);
 
   useEffect(() => { setRemember(current === "remember"); }, [current]);

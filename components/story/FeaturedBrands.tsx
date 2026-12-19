@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Pause, Play } from "lucide-react";
 import { useStorageChoice } from "@/components/StoragePreferences";
 import { Title } from "./Headline";
 import PhotoStage, { type Featured } from "./PhotoStage";
@@ -44,11 +45,19 @@ export default function FeaturedBrands({heading, children, featured, models}: Pr
   }, []);
 
   const play = ready && !paused;
+  const canRotate = models || featured.length > 1;
   return (
     <section id="brands" className="pc-brands" ref={section} aria-labelledby="featured-heading"
       aria-roledescription="carousel"
+      onFocus={event => {
+        // A keyboard visitor can examine a product without chasing a moving
+        // target. Do not interrupt rotation when someone clicks or drags it.
+        if (!(event.relatedTarget instanceof Node && event.currentTarget.contains(event.relatedTarget)) && event.target.matches(":focus-visible")) {
+          setPaused(true);
+        }
+      }}
       onKeyDown={e => {
-        if (e.key === " " && e.target instanceof Element && e.target.matches(".pc-plate")) {
+        if (canRotate && e.key === " " && e.target instanceof Element && e.target.matches(".pc-plate")) {
           e.preventDefault();
           if (!e.repeat) setPaused(value => !value);
         }
@@ -56,6 +65,11 @@ export default function FeaturedBrands({heading, children, featured, models}: Pr
       <span id="packs" aria-hidden="true" />
       <h2 id="featured-heading" className="mc-boundary pc-stage-heading"><Title text={heading} /></h2>
       <div className="pc-stage-wrap">
+        {canRotate && <button type="button" className="pc-glass pc-rotation"
+          aria-label={paused ? "Start product rotation" : "Pause product rotation"}
+          onClick={() => setPaused(value => !value)}>
+          {paused ? <Play size={17} aria-hidden /> : <Pause size={17} aria-hidden />}
+        </button>}
         {models
           ? <Stage active={visible} run={play} reduce={reduce && paused} />
           : <PhotoStage items={featured} playing={play && visible} />}

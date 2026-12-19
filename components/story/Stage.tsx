@@ -1,6 +1,8 @@
 "use client";
 import {useEffect,useRef,useState} from "react";
 import type {PointerEvent as ReactPointerEvent} from "react";
+import {preload} from "react-dom";
+import {homeSrcSet} from "@/lib/homeImages";
 import {packs} from "./Collection";
 
 const brands=[packs[0],packs[2],packs[1]];
@@ -15,6 +17,11 @@ const wrap=(v:number)=>((v%360)+540)%360-180;
 const nearestTurn=(turn:number,which:number)=>which+3*Math.round((turn-which)/3);
 type Art={draw:(v:number,spins:number[])=>number[][];dispose:()=>void;frameDegrees?:number};
 type Factory=(canvas:HTMLCanvasElement,compact?:boolean)=>Promise<Art>;
+// Let the browser process input and paint the still between the WebGL
+// context, renderer setup and uploading the first full-resolution frame.
+const nextPaint=()=>new Promise<void>(resolve=>{
+  requestAnimationFrame(()=>window.setTimeout(resolve,0));
+});
 declare global {interface Window {macronStage?:Factory;macronTurntable?:Factory}}
 const loaders:Partial<Record<"macronStage"|"macronTurntable",Promise<Factory>>>={};
 function loadFactory(webgl:boolean){
@@ -73,6 +80,7 @@ export default function Stage({active,run,reduce}:Props){
     state.holdUntil.fill(0);clearHover();
     if(props.current.reduce)state.turn=n;
     state.dirty=true;
+    wake.current?.();
   }
   useEffect(()=>{
     if(active){
@@ -83,10 +91,10 @@ export default function Stage({active,run,reduce}:Props){
       clearHover();state.moving=null;
       if(art.current?.parentElement)delete art.current.parentElement.dataset.held;
     }
-  },[active,state]);
+  },[active,run,reduce,state]);
 
   useEffect(()=>{
-    let stopped=false,scene:Art|undefined,raf=0,backupTimer=0;
+    let stopped=false,scene:Art|undefined,raf=0;
     const canvas=art.current!;
     const backup=quick.current!;
     let loading=false,loadingQuick=false,mainReady=false,shown=false;
@@ -103,7 +111,6 @@ export default function Stage({active,run,reduce}:Props){
       let boxes:number[][];
       try{boxes=next.draw(state.turn,state.spins)}
       catch(error){next.dispose();throw error}
-      if(main)window.clearTimeout(backupTimer);
       scene?.dispose();
       scene=next;mainReady=main;shown=false;
       state.boxes=boxes;state.dirty=true;state.checkHover=!!state.mouse;
@@ -124,16 +131,29 @@ export default function Stage({active,run,reduce}:Props){
       void prepareQuick();
     }
     canvas.addEventListener("webglcontextlost",lost);
-    const resize=new ResizeObserver(()=>{state.dirty=true;state.checkHover=true});
+    const resize=new ResizeObserver(()=>{
+      state.dirty=true;state.checkHover=true;
+      if(scene)wake.current?.();
+    });
     resize.observe(canvas);
     const init=async()=>{
       loading=true;
-      // On slow connections prepare a smaller, interactive turntable in parallel.
-      backupTimer=window.setTimeout(prepareQuick,1100);
       try{
         const gl=canvas.getContext("webgl2",{alpha:true,antialias:true,powerPreference:"high-performance"});
+        // Start geometry alongside the renderer only on a WebGL-capable canvas.
+        // Other devices use the original full-resolution turntable exclusively.
+        if(gl){
+          for(const url of ["/care/hepta.bin","/care/lycron-stage.bin"]){
+            preload(url,{as:"fetch",crossOrigin:"anonymous"});
+          }
+        }
         const create=await loadFactory(!!gl);
-        if(!stopped)install(await create(canvas),true);
+        if(stopped)return;
+        await nextPaint();
+        if(stopped)return;
+        const next=await create(canvas);
+        if(!stopped)await nextPaint();
+        install(next,true);
       }catch{void prepareQuick()}
     };
     let then=0;
@@ -193,7 +213,13 @@ export default function Stage({active,run,reduce}:Props){
         }
         rotating[i]=spin;
       }
-      if(!change)return;
+      if(!change){
+        // A fully paused scene has no work until a drag, keypress or resize.
+        if(!autoplay&&!state.moving&&!state.holdUntil.some(t=>t>now)){
+          cancelAnimationFrame(raf);raf=0;
+        }
+        return;
+      }
       try{
         state.boxes=scene.draw(state.turn,state.spins);state.dirty=false;
         if(projectionChanged&&state.mouse)state.checkHover=true;
@@ -206,16 +232,18 @@ export default function Stage({active,run,reduce}:Props){
       if(!loading)void init();
       if(props.current.active&&scene&&!raf)raf=requestAnimationFrame(draw);
     };
+    // Begin setup as the section heading scrolls into view. The plate's
+    // separate visibility check still controls every animation frame.
+    const approach=new IntersectionObserver(entries=>{
+      if(entries.some(entry=>entry.isIntersecting)){
+        approach.disconnect();
+        if(!document.hidden)wake.current?.();
+      }
+    },{rootMargin:"0px 0px -2px"});
+    approach.observe(canvas.closest(".pc-brands")??canvas);
     if(props.current.active)wake.current();
-    return ()=>{stopped=true;wake.current=null;window.clearTimeout(backupTimer);cancelAnimationFrame(raf);resize.disconnect();scene?.dispose();canvas.removeEventListener("webglcontextlost",lost)};
+    return ()=>{stopped=true;wake.current=null;cancelAnimationFrame(raf);approach.disconnect();resize.disconnect();scene?.dispose();canvas.removeEventListener("webglcontextlost",lost)};
   },[state]);
-
-  // Prepare the first frame below the hero. Spin only while the products are visible.
-  useEffect(()=>{
-    if(active||!run)return;
-    const timer=window.setTimeout(()=>wake.current?.(),0);
-    return ()=>window.clearTimeout(timer);
-  },[active,run]);
 
   function clearHover(){
     state.mouse=null;state.checkHover=false;state.hover=-1;
@@ -230,6 +258,7 @@ export default function Stage({active,run,reduce}:Props){
     const which=hit(e,art.current!,state.boxes,state.target);
     const touch=e.pointerType==="touch"||e.pointerType==="pen";
     state.moving={id:e.pointerId,x:e.clientX,y:e.clientY,which,dragged:false,angle:state.spins[which]||0,turn:state.turn,touch,started:performance.now()};
+    wake.current?.();
     clearHover();e.currentTarget.setPointerCapture(e.pointerId);
     e.currentTarget.dataset.held="true";
   }
@@ -272,11 +301,9 @@ export default function Stage({active,run,reduce}:Props){
     if(released)trackMouse(e);
   }
   return <>
-    <link rel="preload" href="/care/brands.js" as="script" fetchPriority="low"/>
-    <link rel="preload" href="/care/hepta.bin" as="fetch" crossOrigin="anonymous" fetchPriority="low"/>
-    <link rel="preload" href="/care/lycron-stage.bin" as="fetch" crossOrigin="anonymous" fetchPriority="low"/>
     <div className="pc-plate" tabIndex={0} role="group"
       aria-label="Rotate products" aria-keyshortcuts="ArrowLeft ArrowRight Space"
+      onFocus={()=>wake.current?.()}
       onKeyDown={e=>{
         if(e.key!=="ArrowLeft"&&e.key!=="ArrowRight")return;
         e.preventDefault();
@@ -285,10 +312,13 @@ export default function Stage({active,run,reduce}:Props){
       onPointerEnter={trackMouse} onPointerDown={down} onPointerMove={move} onPointerUp={release}
       onLostPointerCapture={release} onPointerCancel={e=>{clearHover();release(e)}}
       onPointerLeave={clearHover} onDragStart={e=>e.preventDefault()}>
-      <picture className="pc-backup">
-        <source media="(max-width:720px) and (orientation:portrait)" srcSet={"/care/stage-small"+selected+".webp"}/>
-        <img src={"/care/stage"+selected+".webp"} alt="Hepta-Mac, Lycron and Macron Oil on a circular display" draggable={false} fetchPriority="low"/>
-      </picture>
+      {layer==="poster"&&<picture className="pc-backup">
+        <source media="(max-width:720px) and (orientation:portrait)" sizes="100vw"
+          srcSet={homeSrcSet("/care/stage-small"+selected+".webp") ?? "/care/stage-small"+selected+".webp"}/>
+        <img src={"/care/stage"+selected+".webp"} srcSet={homeSrcSet("/care/stage"+selected+".webp")}
+          sizes="(max-width:960px) 96vw, (orientation:portrait) 960px, (max-width:1524px) 84vw, 1280px"
+          alt="Hepta-Mac, Lycron and Macron Oil on a circular display" draggable={false} fetchPriority="low"/>
+      </picture>}
       <canvas ref={quick} className="pc-quick" aria-hidden="true"/>
       <canvas ref={art} className="pc-main" role="img" aria-label="Hepta-Mac, Lycron and Macron Oil" />
     </div>
