@@ -94,11 +94,27 @@ export default function CatalogFilters({
 }: Props) {
   const search = useRef<HTMLInputElement>(null);
   const [draft, setDraft] = useState(query);
-  useEffect(()=>setDraft(query),[query]);
-  const apply = (value: string) => {
-    setDraft(value);
-    replaceFilter("q", value);
+  const pending = useRef<number | undefined>(undefined);
+  const cancel = () => {
+    window.clearTimeout(pending.current);
+    pending.current = undefined;
   };
+  useEffect(() => cancel, []);
+  useEffect(() => {
+    if (pending.current === undefined) setDraft(query);
+  }, [query]);
+  function commit(value: string) {
+    cancel();
+    replaceFilter("q", value);
+  }
+  function apply(value: string) {
+    setDraft(value);
+    cancel();
+    // Reflect each key immediately, but avoid fetching a new set of photos for
+    // every partial word. Clear, Enter and leaving the field take effect now.
+    if (!value) commit("");
+    else pending.current = window.setTimeout(() => commit(value), 160);
+  }
   return (
     <div id={idPrefix} className={styles.filters} role="search" aria-label={aids?"Search visual aids":"Search the portfolio"}>
       <div className={styles.search}>
@@ -106,6 +122,7 @@ export default function CatalogFilters({
         <input ref={search} type="search" aria-label="Search by brand or composition"
           autoComplete="off" placeholder="Search by brand or composition"
           value={draft} onChange={e=>apply(e.target.value)}
+          onBlur={e => {if (pending.current !== undefined) commit(e.currentTarget.value);}}
           onKeyDown={e=>{if(e.key==="Enter") e.currentTarget.blur()}} />
         {draft && <button type="button" aria-label="Clear search" onClick={()=>{apply("");search.current?.focus({preventScroll:true})}}><X size={18}/></button>}
         <span className={styles.status} role="status" aria-live="polite">
