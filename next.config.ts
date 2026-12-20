@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import publishedPhotos from "./content/published-photos.json";
 import type { NextConfig } from "next";
 
 const isDevelopment = process.env.NODE_ENV === "development";
@@ -35,14 +36,9 @@ const nextConfig: NextConfig = {
   async rewrites(){
     // These published upload IDs were verified against the full-resolution
     // originals shipped with the site. Keep the existing image URLs usable.
-    const originals = {
-      "emifurt-500":"b117aeb10452469107170ba8b5b1bc4d",
-      "m-trox-1500-sb":"f25e440099da0c191e57e385f7612a63",
-      "molly-forte-injection":"83daefced011602df700992f8d7d1e5e"
-    };
-    return {beforeFiles:Object.entries(originals).flatMap(([slug,id])=>[
-      {source:`/media/${id}/${slug}.jpg`,destination:`/product-photos/${slug}.jpg`},
-      {source:`/media/${id}/${slug}.webp`,destination:`/catalog/photos/${slug}.webp`},
+    return {beforeFiles:Object.entries(publishedPhotos).flatMap(([slug,src])=>[
+      {source:src,destination:`/product-photos/${slug}.jpg`},
+      {source:src.replace(/\.jpg$/,".webp"),destination:`/catalog/photos/${slug}.webp`},
     ])};
   },
   async redirects(){

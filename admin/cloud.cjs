@@ -15,7 +15,10 @@ const MB=1024*1024;
 const mediaPattern=/^\/media\/([a-f0-9]{32})\/([a-z0-9-]{1,110})\.(jpg|webp|png|pdf)$/;
 const escapeConflict=()=>check(false,'Another change was saved first. Reload and try again.',409);
 async function load(key){
-  const record=await get(key,privateRead);
+  const record=await get(key,privateRead).catch(()=>{
+    // Account and edit requests must never use the public fallback catalogue.
+    check(false,'Admin storage is temporarily unavailable. Please try again later.',503);
+  });
   check(record?.stream&&record.blob.etag,'Storage unavailable. Please try again.',503);
   const value=await new Response(record.stream).json();
   // A compressed GET prefixes the original object tag with W/. Blob's write API matches the stored object's tag.

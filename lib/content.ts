@@ -1,7 +1,9 @@
 import { cache } from "react";
 import { unstable_cache } from "next/cache";
+import { publicationTag } from "./publication";
 import { get } from "@vercel/blob";
 import initial from "@/content/defaults.json";
+import publishedPhotos from "@/content/published-photos.json";
 import { readFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import type { Product, RetailDetails } from "@/data/products";
@@ -60,11 +62,26 @@ function published(data:Website):Website {
   return data;
 }
 
+function bundledPublication():Website {
+  const snapshot=published(structuredClone(initial) as Website);
+  // Preserve the published image links in metadata, downloads and the sitemap.
+  // next.config.ts serves those paths directly from the matching shipped files.
+  const photos:Record<string,string>=publishedPhotos;
+  for(const product of snapshot.products){
+    const photo=product.productImages?.[0];
+    if(photo && photos[product.slug] && photo.src==="/product-photos/"+product.slug+".jpg"){
+      photo.src=photos[product.slug];
+    }
+  }
+  return snapshot;
+}
+
 // React cache only covers a single render. All public routes, including the
 // sitemap and version checks, share one published projection in the Data Cache.
 // Never cache the admin document, account data or revision history here.
-let loading:Promise<Website|null>|undefined;
-async function readPublication():Promise<Website|null> {
+type Publication = {website:Website; retryAfter?:never} | {website:null; retryAfter:number};
+let loading:Promise<Publication>|undefined;
+async function readPublication():Promise<Publication> {
   try {
     const source=await get("macron/v1/website.json",{
       access:"private",useCache:false,abortSignal:AbortSignal.timeout(3500)
@@ -72,32 +89,40 @@ async function readPublication():Promise<Website|null> {
     if(!source?.stream)throw new Error("Site content unavailable");
     const {website}=await new Response(source.stream).json();
     if(!Number.isSafeInteger(website?.version)||!Array.isArray(website?.products))throw new Error("Invalid publication");
-    return published(website);
+    return {website:published(website)};
   } catch {
     // Cache the failed attempt too, so a paused store isn't hit per visitor.
     console.warn("Publication storage unavailable. Serving the bundled catalogue.");
-    return null;
+    return {website:null,retryAfter:Date.now()+60*60*1000};
   }
 }
 const cloudPublication=unstable_cache(
-  async()=>loading??=readPublication().finally(()=>{loading=undefined}),
-  ["macron-public-catalogue-v1"],
-  {tags:["macron-publication"],revalidate:3600}
+  async()=> {
+    loading??=readPublication().finally(()=>{loading=undefined});
+    return loading;
+  },
+  ["macron-public-catalogue-v2", process.env.VERCEL_GIT_COMMIT_SHA || "local"],
+  {tags:[publicationTag],revalidate:false}
 );
-export const content = cache(async (): Promise<Website> => {
+// A good snapshot does not expire on a timer. Invalidate it on a successful
+// publish. Only a failed load needs a timed retry, via the version endpoint.
+export const publication = cache(async (): Promise<Publication> => {
   if(process.env.VERCEL_ENV === "production" || process.env.MACRON_CLOUD === "1"){
     if(process.env.BLOB_READ_WRITE_TOKEN){
       try {
-        const snapshot=await cloudPublication();
-        if(snapshot)return structuredClone(snapshot);
+        return await cloudPublication();
       } catch {
         console.warn("Publication cache unavailable. Serving the bundled catalogue.");
       }
     }
-    return published(structuredClone(initial) as Website);
+    return {website:null,retryAfter:0};
   }
   const saved=join(process.env.MACRON_DATA_DIR || join(process.cwd(),"private"),"website.json");
-  return published(existsSync(saved)?JSON.parse(readFileSync(saved,"utf8")):structuredClone(initial) as Website);
+  return {website:published(existsSync(saved)?JSON.parse(readFileSync(saved,"utf8")):structuredClone(initial) as Website)};
+});
+export const content = cache(async (): Promise<Website> => {
+  const {website}=await publication();
+  return website ? structuredClone(website) : bundledPublication();
 });
 export async function catalog(visual=false) {
   const products = (await content()).products;

@@ -1,6 +1,7 @@
 import {readFileSync} from "node:fs";
 import {join} from "node:path";
 import {revalidateTag} from "next/cache";
+import {publicationTag} from "@/lib/publication";
 const { api } = require("../../../admin/cloud.cjs");
 
 export const dynamic="force-dynamic";
@@ -22,7 +23,7 @@ async function handle(request:Request,ctx:Parameters){
   if(resource.length===2&&resource[0]==="api"){
     const response:Response=await api(request,resource[1]);
     if(response.ok && resource[1]==="save" && request.method==="POST"){
-      revalidateTag("macron-publication");
+      revalidateTag(publicationTag);
     }
     return response;
   }

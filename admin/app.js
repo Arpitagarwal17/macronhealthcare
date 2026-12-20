@@ -1198,8 +1198,12 @@ window.addEventListener('popstate',async()=>{
 });
 
 let checking=false;
+let checkedAt=0;
+// Every admin operation validates the session on the server. Coalesce focus
+// and visibility events, and avoid reading private storage every 15 seconds.
 async function checkSession(){
-  if(!db||document.hidden||busy||checking)return;
+  if(!db||document.hidden||busy||checking||!navigator.onLine||Date.now()-checkedAt<60000)return;
+  checkedAt=Date.now();
   const current=db.me;checking=true;
   try{
     const result=await call('session');
@@ -1208,7 +1212,7 @@ async function checkSession(){
     if(e.status===401&&db?.me===current)login('Your session has ended. Please sign in again.');
   }finally{checking=false}
 }
-setInterval(checkSession,15000);
+setInterval(checkSession,300000);
 document.addEventListener('visibilitychange',checkSession);
 window.addEventListener('pageshow',checkSession);
 window.addEventListener('focus',checkSession);
