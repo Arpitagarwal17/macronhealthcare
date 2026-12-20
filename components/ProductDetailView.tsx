@@ -66,7 +66,7 @@ export default async function ProductDetailView({
     </div>
   );
   const marketer = !product.hidden?.marketer && (
-    <p className={styles.marketer}>Marketed by <Link href="/company-info">{company.displayName}</Link></p>
+    <p className={styles.marketer}>Marketed by <Link prefetch={false} href="/company-info">{company.displayName}</Link></p>
   );
 
   return (
@@ -78,13 +78,13 @@ export default async function ProductDetailView({
             <ProductDetailBackLink routeBase={routeBase} slug={product.slug} fallbackLabel={backLabel} />
             <nav aria-label="Previous and next products">
               {previousProduct && (
-                <ProductContextLink routeBase={routeBase} slug={previousProduct.slug}
+                <ProductContextLink prefetch={false} routeBase={routeBase} slug={previousProduct.slug}
                   title={previousProduct.brandName} aria-label={`Previous, ${previousProduct.brandName}`}>
                   <ArrowLeft size={18} aria-hidden/><span data-nosnippet="">Previous</span>
                 </ProductContextLink>
               )}
               {nextProduct && (
-                <ProductContextLink routeBase={routeBase} slug={nextProduct.slug}
+                <ProductContextLink prefetch={false} routeBase={routeBase} slug={nextProduct.slug}
                   title={nextProduct.brandName} aria-label={`Next, ${nextProduct.brandName}`}>
                   <span data-nosnippet="">Next</span><ArrowRight size={18} aria-hidden/>
                 </ProductContextLink>

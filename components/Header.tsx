@@ -14,7 +14,7 @@ import type { SearchProduct } from "@/lib/brandSearch";
 // Only the presentation and basket routes need a live basket subscription.
 function BasketLink() {
   const {count,isReady}=useBasket();
-  return <Link href="/basket" className="mc-icon mc-basket" aria-label={"Presentation basket, "+(isReady?count:0)+" products"}>
+  return <Link prefetch={false} href="/basket" className="mc-icon mc-basket" aria-label={"Presentation basket, "+(isReady?count:0)+" products"}>
     <ShoppingBasket size={21}/>{isReady&&count>0&&<span>{count}</span>}
   </Link>;
 }
@@ -49,7 +49,7 @@ export default function Header({ products }: { products: SearchProduct[] }){
   };
   return <header className="mc-header" ref={header}>
     <div className="mc-boundary mc-headbar" data-search={panel==="search"} data-nosnippet="">
-      {v.logo?<Link href="/" className="mc-brand" onClick={close} aria-label={company.name+" home"}>
+      {v.logo?<Link prefetch={false} href="/" className="mc-brand" onClick={close} aria-label={company.name+" home"}>
         <img src={brand.logo} alt={company.name} width={1168} height={444} fetchPriority="high" decoding="async"/>
       </Link>:<span/>}
       <nav className={"mc-nav"+(panel==="menu"?" mc-open":"")} id="main-menu" aria-label="Primary navigation">

@@ -7,7 +7,7 @@ import { BASKET_KEY, BASKET_EVENT, PREFERENCE_KEY, readBasketSlugs, writeBasketS
 
 type BasketUpdate = string[] | ((currentSlugs: string[]) => string[]);
 
-export function useBasket() {
+export function useBasket(enabled = true) {
   const [basketSlugs, setBasketSlugs] = useState<string[]>([]);
   const [isReady, setIsReady] = useState(false);
 
@@ -16,6 +16,7 @@ export function useBasket() {
   }, []);
 
   useEffect(() => {
+    if (!enabled) return;
     syncBasket();
     setIsReady(true);
 
@@ -36,7 +37,7 @@ export function useBasket() {
       window.removeEventListener("storage", onStorage);
       window.removeEventListener(BASKET_EVENT, onBasketChange);
     };
-  }, [syncBasket]);
+  }, [enabled, syncBasket]);
 
   const commitBasket = useCallback((update: BasketUpdate) => {
     const currentSlugs = readBasketSlugs();

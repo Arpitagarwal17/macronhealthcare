@@ -20,7 +20,7 @@ export default function ProductDetailActions({
   showBasketAction?: boolean;
   imageKind: "product image" | "visual aid";
 }) {
-  const { addProduct, hasProduct, removeProduct } = useBasket();
+  const { addProduct, hasProduct, removeProduct } = useBasket(showBasketAction);
   const isInBasket = hasProduct(product.slug);
   const enquiryLink = useEnquiry(product.brandName);
   const imageSrc =

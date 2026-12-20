@@ -1,14 +1,12 @@
 "use client";
 
 import RetailFacts from "./RetailFacts";
-import WhatsAppIcon from "./WhatsAppIcon";
 import { ArrowRight, Check, ChevronDown, Plus } from "lucide-react";
-import { memo, useEffect, useRef, useState } from "react";
+import { memo, useEffect, useRef, useState, type MouseEventHandler } from "react";
 import type { Product } from "@/data/products";
 import { useEnquiry } from "./WebsiteSettings";
 import { thumbnailSet, thumbnailUrl } from "@/data/productUrls";
 import { getProductImageAlt, getProductDisplayName } from "@/data/productMeta";
-import Link from "next/link";
 import { catalogueProductHref } from "@/lib/productNavigation";
 import NearPicture from "./story/NearPicture";
 import { useCatalogCardAnchor } from "./useCatalogCardAnchor";
@@ -20,9 +18,47 @@ type Props = {
   isInBasket: boolean;
   onAddToBasket: (slug: string) => void;
   onRemoveFromBasket: (slug: string) => void;
+  openProduct: MouseEventHandler<HTMLAnchorElement>;
   priority?: boolean;
   search: string;
 };
+
+// One observer per catalogue, even when the full range is displayed. A
+// skipped card doesn't need to lay out its text until it approaches the screen.
+const overflowChecks = new Map<Element, (overflow: boolean) => void>();
+let sizes: ResizeObserver | undefined;
+let nearby: IntersectionObserver | undefined;
+
+function observeComposition(text: HTMLElement, update: (overflow: boolean) => void) {
+  if (!sizes) {
+    sizes = new ResizeObserver(entries => {
+      for (const {target} of entries) {
+        overflowChecks.get(target)?.(target.scrollHeight > target.clientHeight + 1);
+      }
+    });
+    if ("IntersectionObserver" in window) {
+      nearby = new IntersectionObserver(entries => {
+        for (const {target, isIntersecting} of entries) {
+          if (isIntersecting && overflowChecks.has(target)) sizes?.observe(target);
+          else sizes?.unobserve(target);
+        }
+      }, {rootMargin: "480px 0px"});
+    }
+  }
+  overflowChecks.set(text, update);
+  if (nearby) nearby.observe(text);
+  else sizes.observe(text);
+  return () => {
+    overflowChecks.delete(text);
+    nearby?.unobserve(text);
+    sizes?.unobserve(text);
+    if (!overflowChecks.size) {
+      sizes?.disconnect();
+      nearby?.disconnect();
+      sizes = nearby = undefined;
+    }
+  };
+}
 
 function Composition({ product }: { product:Product }) {
   const copy = useRef<HTMLParagraphElement>(null);
@@ -31,11 +67,7 @@ function Composition({ product }: { product:Product }) {
   useEffect(()=>{
     const text = copy.current;
     if(!text || expanded) return;
-    const measure = () => setOverflows(text.scrollHeight>text.clientHeight+1);
-    const observer = new ResizeObserver(measure);
-    observer.observe(text);
-    document.fonts.ready.then(measure);
-    return ()=>observer.disconnect();
+    return observeComposition(text, setOverflows);
   },[expanded]);
   const id = "composition-" + product.slug;
   return (
@@ -51,13 +83,13 @@ function Composition({ product }: { product:Product }) {
   );
 }
 
-function ProductCard({product, aids, isInBasket, onAddToBasket, onRemoveFromBasket, priority, search}: Props) {
+function ProductCard({product, aids, isInBasket, onAddToBasket, onRemoveFromBasket, openProduct, priority, search}: Props) {
   const enquiry=useEnquiry(product.brandName);
   const anchor = useCatalogCardAnchor(product.slug);
   const routeBase = aids ? "/doctor-presentation" : "/product-portfolio";
   const photo = product.productImages?.[0];
   const useAid = aids || !photo;
-  const target = {href:catalogueProductHref(routeBase, product.slug, search), prefetch:false} as const;
+  const target = {href:catalogueProductHref(routeBase, product.slug, search), onClick:openProduct};
   const thumbnail = thumbnailUrl(product, useAid);
   const picture = <img src={thumbnail} srcSet={thumbnailSet(thumbnail)}
     sizes="(max-width:650px) 90vw, (max-width:1010px) 44vw, (max-width:1520px) 29vw, 425px"
@@ -66,21 +98,21 @@ function ProductCard({product, aids, isInBasket, onAddToBasket, onRemoveFromBask
   const label = `View ${getProductDisplayName(product)} ${aids?"presentation":"product details"}`;
   return (
     <article {...anchor} className={styles.card} data-selected={isInBasket} data-aid={useAid}>
-      {(photo||product.visualAidImage) && <Link {...target} className={styles.picture} aria-label={label}>
+      {(photo||product.visualAidImage) && <a {...target} className={styles.picture} aria-label={label}>
         {priority ? picture : <NearPicture>{picture}</NearPicture>}
-      </Link>}
+      </a>}
       <div className={styles.details}>
         <div className={styles.brand}>
-          <h3><Link {...target}>{product.brandName}</Link></h3>
+          <h3><a {...target}>{product.brandName}</a></h3>
           {product.dosageForm&&<span>{product.dosageForm}</span>}
         </div>
         {!aids && !photo && product.visualAidImage && <p className={styles.fallback}>Visual aid</p>}
         {product.composition && <Composition product={product} />}
         {!aids && <RetailFacts product={product} compact/>}
         <div className={styles.actions}>
-          <Link {...target} className={styles.view}>
+          <a {...target} className={styles.view}>
             {aids ? "View slide" : photo ? "View product" : "View details"}<ArrowRight size={18} aria-hidden/>
-          </Link>
+          </a>
           {aids ? (
             <button type="button" aria-pressed={isInBasket}
               onClick={()=>isInBasket?onRemoveFromBasket(product.slug):onAddToBasket(product.slug)}>
@@ -90,7 +122,7 @@ function ProductCard({product, aids, isInBasket, onAddToBasket, onRemoveFromBask
           ) : !product.hidden?.enquiry && (
             <a className={styles.enquiry} href={enquiry}
               target="_blank" rel="noopener noreferrer" aria-label={`Enquire about ${product.brandName} on WhatsApp`}>
-              <WhatsAppIcon size={18} /> Enquire
+              <svg width="18" height="18" aria-hidden="true" focusable="false"><use href="#catalog-whatsapp" /></svg> Enquire
             </a>
           )}
         </div>

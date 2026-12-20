@@ -120,6 +120,7 @@ function parseHtml(html, route) {
     canonicals: links.filter((item) => item.rel === "canonical").map((item) => item.href),
     h1s: [...withoutScripts.matchAll(/<h1\b[^>]*>([\s\S]*?)<\/h1>/gi)].map((match) => textOnly(match[1])),
     text: textOnly(withoutScripts),
+    cardIds: [...withoutScripts.matchAll(/<article\b[^>]*>/gi)].map(([tag]) => attributes(tag).id).filter(id => id?.startsWith("product-")),
     anchors: [...withoutScripts.matchAll(/<a\b[^>]*>/gi)].map(([tag]) => attributes(tag).href).filter(Boolean),
     images: [...withoutScripts.matchAll(/<img\b[^>]*>/gi)].map(([tag]) => attributes(tag)),
     nodes,
@@ -301,6 +302,10 @@ for (const [route, detailPrefix] of [["/product-portfolio", "/product-portfolio/
   try {
     const page = parseHtml(await getPage(route), route);
     auditBasics(page, route, absolute(route));
+    // Check the actual HTML, before React swaps any streamed fallback content.
+    const cards = new Set(page.cardIds);
+    check(page.cardIds.length === products.length && products.every(p => cards.has("product-" + p.slug)),
+      route, "Each product must have exactly one server-rendered card");
     const linked = new Set(page.anchors);
     const items = page.nodes.find(n => hasType(n,"ItemList"))?.itemListElement ?? [];
     check(items.length === products.length && items.every(i => linked.has(hrefPath(i.url))),route,"Catalogue structured links must match visible items");

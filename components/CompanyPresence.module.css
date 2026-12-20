@@ -8,6 +8,7 @@
 .canvas {
   position: relative;
   aspect-ratio: 680 / 456;
+  content-visibility: auto;
 }
 .active { fill: url("#map-large"); }
 @media (max-width: 1050px) {

@@ -26,7 +26,7 @@ function useNear(ref: RefObject<HTMLElement | null>) {
         for (const entry of entries) {
           if (entry.isIntersecting) waiting.get(entry.target)?.();
         }
-      }, {rootMargin: "520px 0px"});
+      }, {rootMargin: "300px 0px"});
       window.addEventListener("beforeprint", loadForPrint);
     }
     const remove = () => {

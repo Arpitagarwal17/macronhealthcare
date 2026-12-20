@@ -110,6 +110,12 @@
 .fallback{
   font-weight:560;color:#4c6682;font-size:13px;margin-top:5px;
 }
+/* Keep the photo's exact aspect ratio and let the browser skip off-screen
+   descriptions. Remember measured heights on the way back up the list. */
+@media screen {
+  .details{content-visibility:auto;contain-intrinsic-block-size:auto 165px}
+  .details:has(dl){contain-intrinsic-block-size:auto 222px}
+}
 .details{display:flex;flex:1;flex-direction:column;padding:clamp(17px,1.55vw,24px) clamp(18px,1.7vw,26px) 20px}
 .brand{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
 .brand h3{color:var(--mc-deep);font-size:clamp(22px,1.73vw,27px);line-height:1.16;letter-spacing:-.026em;overflow-wrap:anywhere;font-weight:630}

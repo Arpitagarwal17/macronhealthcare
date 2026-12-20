@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useRef, type CSSProperties } from "react";
+import { useRouter } from "next/navigation";
+import { useCallback, useEffect, type MouseEvent, useMemo, useRef, type CSSProperties } from "react";
 import { ArrowRight, Check, Plus, RotateCcw, SearchX } from "lucide-react";
 import { getProductCategory, productCategories } from "@/data/productCategories";
 import { getTherapeuticArea } from "@/data/productMeta";
@@ -15,9 +16,11 @@ import BasketFloatingButton from "./BasketFloatingButton";
 import { productSlug } from "@/data/productUrls";
 import { brandIndex, matchBrands } from "@/lib/brandSearch";
 import ProductCard from "./ProductCard";
+import WhatsAppIcon from "./WhatsAppIcon";
 import styles from "./Catalog.module.css";
 
 type Props = { products: Product[]; current: CatalogMode; serializedSearchParams?: string };
+const byName = new Intl.Collator("en", {numeric:true, sensitivity:"base"});
 const normalize = (value: string) => value.toLowerCase()
   .replace(/(\d)[.,](?=\d)/g, "$1·").replace(/[^\p{L}\p{N}·]+/gu, "");
 
@@ -26,7 +29,17 @@ export default function ProductGrid({ products, current, serializedSearchParams 
   const aids = current === "presentation";
   const filters = useCatalogFilters(serializedSearchParams);
   const { query, selectedCategory, selectedTherapeuticArea, resetFilters } = filters;
-  const { addProduct, addProducts, removeProduct, count, hasProduct } = useBasket();
+  const { addProduct, addProducts, removeProduct, count, hasProduct } = useBasket(aids);
+  const router = useRouter();
+  // Share routing across the three anchors per card, keeping native new-tab
+  // behaviour and real URLs for crawlers and keyboard users.
+  const openProduct = useCallback((event: MouseEvent<HTMLAnchorElement>) => {
+    if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    const link = event.currentTarget;
+    if (link.target || link.hasAttribute("download") || link.origin !== location.origin) return;
+    event.preventDefault();
+    router.push(link.pathname + link.search + link.hash);
+  }, [router]);
   const start = useRef<HTMLDivElement>(null);
   const results = useRef<HTMLDivElement>(null);
 
@@ -58,7 +71,7 @@ export default function ProductGrid({ products, current, serializedSearchParams 
     const groups = [...productCategories,"More products"].map(name=>({
       name,
       entries:matches.filter(entry=>entry.category===name)
-        .sort((a,b)=>a.product.brandName.localeCompare(b.product.brandName,"en",{numeric:true,sensitivity:"base"})),
+        .sort((a,b)=>byName.compare(a.product.brandName,b.product.brandName)),
     })).filter(group=>group.entries.length>0);
     return { groups, matches, approximate };
   },[catalogue, names, query, selectedCategory, selectedTherapeuticArea]);
@@ -118,6 +131,9 @@ export default function ProductGrid({ products, current, serializedSearchParams 
           <button onClick={resetFilters} type="button"><RotateCcw size={15} aria-hidden/>Reset filters</button>
         </div>
       )}
+      {!aids && <svg width="0" height="0" aria-hidden="true" style={{position:"absolute"}}>
+        <symbol id="catalog-whatsapp" viewBox="0 0 32 32"><WhatsAppIcon size={32}/></symbol>
+      </svg>}
       <div className={styles.results} ref={results}>
         {groups.length>0 ? groups.map(({name,entries},sectionIndex)=>(
           <section key={name} className={styles.section} aria-labelledby={`group-${sectionIndex}`}>
@@ -143,7 +159,7 @@ export default function ProductGrid({ products, current, serializedSearchParams 
               {entries.map(({product},index)=>(
                 <div className={styles.reveal} data-reveal="" key={product.slug}
                   style={{"--order":index%3,"--pair":index%2} as CSSProperties}>
-                  <ProductCard product={product} aids={aids} search={serializedSearchParams}
+                  <ProductCard product={product} aids={aids} openProduct={openProduct} search={serializedSearchParams}
                     isInBasket={aids && hasProduct(product.slug)}
                     onAddToBasket={addProduct} onRemoveFromBasket={removeProduct}
                     priority={sectionIndex===0 && index===0}/>

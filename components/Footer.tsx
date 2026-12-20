@@ -15,7 +15,7 @@ export default async function Footer(){
     <div className="mc-boundary" data-nosnippet="">
       <div className="mc-directory">
         <div className="mc-foot-brand">
-          {v.footerLogo&&<Link href="/" className="mc-wordmark" aria-label={company.displayName+" home"}>
+          {v.footerLogo&&<Link prefetch={false} href="/" className="mc-wordmark" aria-label={company.displayName+" home"}>
             <img src={brand.logo} width={1168} height={444} loading="lazy" alt={company.displayName} />
           </Link>}
           <address className="mc-foot-contact">
@@ -29,15 +29,15 @@ export default async function Footer(){
         </div>
         {(v.footerAbout||v.footerLeadership&&v.leadership||v.footerCompany||v.footerContact)&&<nav aria-label="Company">
           <h2>{headingText(brand.company)}</h2>
-          {v.footerAbout&&<Link href="/about">{brand.about}</Link>}
-          {v.footerLeadership&&v.leadership&&<Link href="/about#leadership">{brand.leadership}</Link>}
-          {v.footerCompany&&<Link href="/company-info">{brand.info}</Link>}
-          {v.footerContact&&<Link href="/contact">{brand.contact}</Link>}
+          {v.footerAbout&&<Link prefetch={false} href="/about">{brand.about}</Link>}
+          {v.footerLeadership&&v.leadership&&<Link prefetch={false} href="/about#leadership">{brand.leadership}</Link>}
+          {v.footerCompany&&<Link prefetch={false} href="/company-info">{brand.info}</Link>}
+          {v.footerContact&&<Link prefetch={false} href="/contact">{brand.contact}</Link>}
         </nav>}
         {(v.footerProducts||v.footerVisual&&v.aid||v.cardPDF||v.mrpPDF)&&<nav aria-label="Resources">
           <h2>{headingText(brand.resources)}</h2>
-          {v.footerProducts&&<Link href="/product-portfolio">{brand.products==="Products"?"Product Portfolio":brand.products}</Link>}
-          {v.footerVisual&&v.aid&&<Link href="/doctor-presentation">{brand.visual}</Link>}
+          {v.footerProducts&&<Link prefetch={false} href="/product-portfolio">{brand.products==="Products"?"Product Portfolio":brand.products}</Link>}
+          {v.footerVisual&&v.aid&&<Link prefetch={false} href="/doctor-presentation">{brand.visual}</Link>}
           {v.cardPDF&&<a href={productDownloads.productCard.href} download={productDownloads.productCard.fileName}>
             {productDownloads.productCard.label} <Download aria-hidden size={15}/>
           </a>}
@@ -50,9 +50,9 @@ export default async function Footer(){
       {(v.copyright||v.footerPrivacy||v.footerTerms||v.footerCookies)&&<div className="mc-legal">
         {v.copyright&&<span>© <CurrentYear/> {company.displayName}</span>}
         <nav aria-label="Policies">
-          {v.footerPrivacy&&<Link href="/privacy-policy">{brand.privacy}</Link>}
-          {v.footerTerms&&<Link href="/terms-and-conditions">{brand.terms}</Link>}
-          {v.footerCookies&&<Link href="/cookie-policy">{brand.cookies}</Link>}
+          {v.footerPrivacy&&<Link prefetch={false} href="/privacy-policy">{brand.privacy}</Link>}
+          {v.footerTerms&&<Link prefetch={false} href="/terms-and-conditions">{brand.terms}</Link>}
+          {v.footerCookies&&<Link prefetch={false} href="/cookie-policy">{brand.cookies}</Link>}
         </nav>
       </div>}
     </div>

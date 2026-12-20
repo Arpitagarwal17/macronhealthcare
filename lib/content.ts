@@ -146,6 +146,17 @@ export const catalog = cache(async (visual=false) => {
   return visual ? products.filter(p=>!!p.visualAidImage).map(({retail,...slide})=>slide)
     : products.map(product => portfolioProduct(product, site.company.name));
 });
+
+// Only send the data used by filters and cards through the client boundary.
+// Detail pages and structured data continue to use the full published records.
+export function catalogCards(products: Product[]): Product[] {
+  return products.map(({slug, brandName, composition, dosageForm, category, area, hidden, retail,
+    productImages, visualAidImage, visualAidWidth, visualAidHeight}) => ({
+    slug, brandName, composition, dosageForm, category, area, hidden, retail,
+    productImages: productImages?.slice(0, 1), visualAidImage, visualAidWidth, visualAidHeight,
+  }));
+}
+
 export async function companyInfo() {
   const { company:c,about } = (await content()).site;
   const old = original.contactLinks;
