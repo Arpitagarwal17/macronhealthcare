@@ -1,39 +1,35 @@
 
 'use strict';
 const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),crypto=require('node:crypto');
-const {get,put,del,BlobPreconditionFailedError}=require('@vercel/blob');
+const db=require('./database.cjs');
 const {createStore}=require('./store.cjs');
 const {createAuth,MAX_AGE}=require('./auth.cjs');
 const {authorize,canUpload,check,isOwner}=require('./permissions.cjs');
-const config={access:'private',addRandomSuffix:false};
-const privateRead={access:'private',useCache:false};
 const root='macron/v1/';
-const accountKey=root+'accounts.json',siteKey=root+'website.json';
-const jsonOptions={...config,contentType:'application/json'};
+const {accountKey,siteKey}=db;
 const MAX_PART=3*1024*1024;
 const MB=1024*1024;
 const mediaPattern=/^\/media\/([a-f0-9]{32})\/([a-z0-9-]{1,110})\.(jpg|webp|png|pdf)$/;
 const escapeConflict=()=>check(false,'Another change was saved first. Reload and try again.',409);
 async function load(key){
-  const record=await get(key,privateRead).catch(()=>{
-    // Account and edit requests must never use the public fallback catalogue.
+  const record=await db.read(key).catch(()=>{
+    // Never substitute the public fallback for authenticated accounts or edits.
     check(false,'Admin storage is temporarily unavailable. Please try again later.',503);
   });
-  check(record?.stream&&record.blob.etag,'Storage unavailable. Please try again.',503);
-  const value=await new Response(record.stream).json();
-  // A compressed GET prefixes the original object tag with W/. Blob's write API matches the stored object's tag.
-  return {data:value,etag:record.blob.etag.replace(/^W\//,'')};
+  check(record?.etag&&record.data,'Storage unavailable. Please try again.',503);
+  return record;
 }
-async function compareAndSet(key,etag,body){
+async function compareAndSet(key,etag,body,backup){
   check(etag,'The record needs to be reloaded.',409);
-  try{
-    await put(key,body,{...jsonOptions,allowOverwrite:true,ifMatch:etag});
-  }catch(e){if(e instanceof BlobPreconditionFailedError)escapeConflict();throw e}
+  if(!await db.replace(key,etag,body,backup))escapeConflict();
 }
-async function accounts(){
-  const {data,etag}=await load(accountKey),original=JSON.stringify(data);
+async function accounts(activating=false){
+  const {data,etag}=await load(accountKey);
+  check(activating||data.accounts,'Sign in to continue.',401);
   const auth=createAuth(os.tmpdir(),data);
+  const original=JSON.stringify(auth.serialize());
   async function persist(){
+    check(data.accounts,'Activate the owner account first.',403);
     const serialized=JSON.stringify(auth.serialize());
     if(serialized!==original)await compareAndSet(accountKey,etag,serialized);
   }
@@ -77,13 +73,9 @@ async function save(auth,user,token,input){
     next={website:after,history:[{key,ref,label,time:after.updated},...doc.history].slice(0,30)};
   }});
   store.action(input,user.username);
-  // Immutable revisions are written first. Only the winning conditional update publishes their reference.
-  await put(ref,JSON.stringify(doc.website),jsonOptions);
   const fresh=(await accounts()).auth;
   fresh.userOf(token);
-  await compareAndSet(siteKey,etag,JSON.stringify(next));
-  const expired=doc.history.slice(29).map(row=>row.ref);
-  if(expired.length)await del(expired).catch(()=>{});
+  await compareAndSet(siteKey,etag,JSON.stringify(next),{key:ref,data:doc.website});
   return snapshot(fresh,user,next);
 }
 async function requestBytes(req,limit){
@@ -101,11 +93,9 @@ async function storeAsset(bytes,kind,name){
     const [,digest,slug,ext]=match;
     const here=path.join(dir,'uploads',digest);
     const prefix=root+'files/'+digest+'/';
-    const types={jpg:'image/jpeg',png:'image/png',webp:'image/webp',pdf:'application/pdf'};
-    // Content-addressed paths can only be replaced by an identical upload of the same kind.
-    await Promise.all((ext==='jpg'?['jpg','webp']:[ext]).map(format=>put(prefix+slug+'.'+format,
-      fs.readFileSync(path.join(here,'file.'+format)),{...config,allowOverwrite:true,contentType:types[format]})));
-    await put(prefix+'meta.json',fs.readFileSync(path.join(here,'meta.json')),{...jsonOptions,allowOverwrite:true});
+    await Promise.all((ext==='jpg'?['jpg','webp']:[ext]).map(format=>db.writeBytes(prefix+slug+'.'+format,
+      fs.readFileSync(path.join(here,'file.'+format)))));
+    await db.writeMetadata(prefix+'meta.json',fs.readFileSync(path.join(here,'meta.json'),'utf8'));
     return file;
   }finally{
     if(path.dirname(dir)===os.tmpdir()&&path.basename(dir).startsWith('macron-upload-'))fs.rmSync(dir,{recursive:true,force:true});
@@ -124,21 +114,21 @@ async function upload(req,params,u,token){
   const key=i=>root+'staging/'+u.id+'/'+batch+'/'+kind+'-'+name+'-'+i;
   if(part<count-1){
     check(bytes.length===MAX_PART,'Incomplete upload.',400);
-    await put(key(part),bytes,{...config,contentType:'application/octet-stream'});
+    await db.stage(key(part),bytes);
     return {received:true};
   }
   const keys=Array.from({length:part},(_,i)=>key(i));
   try{
     check(part*MAX_PART+bytes.length<=limit,'Choose a smaller file.',413);
     const segments=await Promise.all(keys.map(async k=>{
-      const value=await get(k,privateRead);
-      check(value?.stream,'The upload is incomplete. Please retry.',400);
-      return Buffer.from(await new Response(value.stream).arrayBuffer());
+      const value=await db.staged(k);
+      check(value,'The upload is incomplete. Please retry.',400);
+      return value;
     }));
     bytes=Buffer.concat([...segments,bytes]);
     (await accounts()).auth.userOf(token);
     return await storeAsset(bytes,kind,name);
-  }finally{await del(keys).catch(()=>{})}
+  }finally{await db.clearStage(keys).catch(()=>{})}
 }
 async function api(req,action){
   const post=req.method==='POST',url=new URL(req.url);
@@ -150,10 +140,11 @@ async function api(req,action){
   const headers={'Cache-Control':'private, no-store','X-Robots-Tag':'noindex, nofollow, noarchive','X-Content-Type-Options':'nosniff','Cross-Origin-Resource-Policy':'same-origin'};
   const respond=(data,status=200)=>Response.json(data,{status,headers});
   try{
-    check(post?['login','logout','password','team','upload','save'].includes(action):req.method==='GET'&&['site','session'].includes(action),'Page not found.',404);
+    const activating=action==='setup'||action==='setup-check';
+    check(post?activating||['login','logout','password','team','upload','save'].includes(action):req.method==='GET'&&['site','session'].includes(action),'Page not found.',404);
     if(post)check(req.headers.get('origin')===(secure?'https://':'http://')+host&&req.headers.get('x-macron-admin')==='1','Use the sign-in page on this website.',403);
-    if(action!=='login')check(/^[a-zA-Z0-9_-]{43}$/.test(token),'Sign in to continue.',401);
-    check(process.env.BLOB_READ_WRITE_TOKEN&&(process.env.VERCEL_ENV==='production'||process.env.MACRON_CLOUD==='1'),'Admin access is disabled in previews.',503);
+    if(action!=='login'&&!activating)check(/^[a-zA-Z0-9_-]{43}$/.test(token),'Sign in to continue.',401);
+    check(process.env.DATABASE_URL&&(process.env.VERCEL_ENV==='production'||process.env.MACRON_CLOUD==='1'),'Admin access is disabled in previews.',503);
     let input;
     if(post&&action!=='upload'){
       check(req.headers.get('content-type')?.split(';')[0]==='application/json','Invalid request format.',415);
@@ -161,7 +152,15 @@ async function api(req,action){
       try{input=JSON.parse(bytes.toString('utf8'))}catch{check(false,'Invalid request.',400)}
       check(input&&typeof input==='object'&&!Array.isArray(input),'Invalid request.',400);
     }
-    const {auth,persist}=await accounts();
+    const {auth,persist}=await accounts(activating);
+    if(activating){
+      if(action==='setup-check')return respond({valid:auth.validSetup(input.ticket)});
+      check(auth.validSetup(input.ticket),'This activation link is invalid or has already been used.',403);
+      const result=await auth.setup(input,'activation');
+      // Only the first matching revision may replace the hashed invitation.
+      await persist();
+      return respond(result);
+    }
     if(action==='logout'){
       auth.logout(token);await persist();headers['Set-Cookie']=session('');return respond({ok:true});
     }
@@ -187,8 +186,9 @@ async function api(req,action){
     if(action==='upload')return respond(await upload(req,url.searchParams,user,token));
     return respond(await snapshot(auth,user));
   }catch(error){
-    if(!error.status)console.error('Admin operation failed',action,error.name,error.code);
-    return respond({error:error.status?error.message:'Unable to complete this request. Try again.'},error.status||500);
+    const status=[400,401,403,404,409,413,415,422,429,503].includes(error.status)?error.status:500;
+    if(status===500)console.error('Admin operation failed',action,error.name,error.code);
+    return respond({error:status===500?'Unable to complete this request. Try again.':error.message},status);
   }
 }
 module.exports={api};

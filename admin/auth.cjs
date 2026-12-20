@@ -100,18 +100,26 @@ function createAuth(directory, backing){
     return {user:u,token};
   }
   function validSetup(ticket){
+    if(backing){
+      const invitation=backing.setup;
+      return !backing.accounts && !!invitation && Date.now()<invitation.expires &&
+        typeof ticket==='string' && /^[A-Za-z0-9_-]{43}$/.test(ticket) &&
+        crypto.timingSafeEqual(Buffer.from(digest(ticket),'hex'),Buffer.from(invitation.hash,'hex'));
+    }
     return !backing&&!!setupHash&&Date.now()<expiry&&typeof ticket==='string'&&digest(ticket)===setupHash&&!fs.existsSync(accountFile);
   }
   async function setup(input,ip){
     count('setup:'+ip,8);
     const valid=()=>validSetup(input.ticket);
-    check(valid(),'This setup link has expired. Reopen the local launcher to continue.',403);
+    check(valid(),backing?'The private activation link has expired or has already been used.':'This setup link has expired. Reopen the local launcher to continue.',403);
     const username=validUsername(input.username);
     const password=await hashPassword(input.password,username);
     check(valid(),'This setup link is no longer active.',409);
     const owner={id:crypto.randomUUID(),username,password,created:now(),role:'owner',permissions:[],active:true,forceChange:false,revision:1};
     const data={users:[owner],log:[]};write(data,username,'Created the super admin account');
-    forgetSetup();return {created:true};
+    if(backing)delete backing.setup;
+    else forgetSetup();
+    return {created:true};
   }
   async function login(input,ip,old){
     const username=String(input.username||'').trim().toLowerCase().slice(0,64);

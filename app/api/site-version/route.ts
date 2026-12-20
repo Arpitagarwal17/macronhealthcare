@@ -6,7 +6,7 @@ export const dynamic="force-dynamic";
 export async function GET(){
   const {website,retryAfter}=await publication();
   // Do not discard a successful publication on an outage. When a failed
-  // read is an hour old, let the next visit try storage again.
+  // read is a minute old, let the next visit try storage again.
   if(retryAfter && Date.now()>=retryAfter)revalidateTag(publicationTag);
   const version=website?.version??initial.version;
   return Response.json({version},{headers:{

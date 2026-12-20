@@ -1,7 +1,7 @@
 import { cache } from "react";
 import { unstable_cache } from "next/cache";
 import { publicationTag } from "./publication";
-import { get } from "@vercel/blob";
+const db = require("../admin/database.cjs");
 import initial from "@/content/defaults.json";
 import publishedPhotos from "@/content/published-photos.json";
 import { readFileSync, existsSync } from "node:fs";
@@ -83,17 +83,14 @@ type Publication = {website:Website; retryAfter?:never} | {website:null; retryAf
 let loading:Promise<Publication>|undefined;
 async function readPublication():Promise<Publication> {
   try {
-    const source=await get("macron/v1/website.json",{
-      access:"private",useCache:false,abortSignal:AbortSignal.timeout(3500)
-    });
-    if(!source?.stream)throw new Error("Site content unavailable");
-    const {website}=await new Response(source.stream).json();
+    const record=await db.read(db.siteKey,6500);
+    const website=record?.data?.website;
     if(!Number.isSafeInteger(website?.version)||!Array.isArray(website?.products))throw new Error("Invalid publication");
     return {website:published(website)};
   } catch {
-    // Cache the failed attempt too, so a paused store isn't hit per visitor.
+    // Cache failures as well so the database isn't retried on every visit.
     console.warn("Publication storage unavailable. Serving the bundled catalogue.");
-    return {website:null,retryAfter:Date.now()+60*60*1000};
+    return {website:null,retryAfter:Date.now()+60*1000};
   }
 }
 const cloudPublication=unstable_cache(
@@ -101,14 +98,14 @@ const cloudPublication=unstable_cache(
     loading??=readPublication().finally(()=>{loading=undefined});
     return loading;
   },
-  ["macron-public-catalogue-v2", process.env.VERCEL_GIT_COMMIT_SHA || "local"],
+  ["macron-public-catalogue-v3", db.scope, process.env.VERCEL_GIT_COMMIT_SHA || "local"],
   {tags:[publicationTag],revalidate:false}
 );
 // A good snapshot does not expire on a timer. Invalidate it on a successful
 // publish. Only a failed load needs a timed retry, via the version endpoint.
 export const publication = cache(async (): Promise<Publication> => {
   if(process.env.VERCEL_ENV === "production" || process.env.MACRON_CLOUD === "1"){
-    if(process.env.BLOB_READ_WRITE_TOKEN){
+    if(process.env.DATABASE_URL){
       try {
         return await cloudPublication();
       } catch {
