@@ -123,6 +123,9 @@ export default function ProductGrid({ products, current, serializedSearchParams 
           resultCount={matches.length} totalCount={products.length}/>
         {aids && <BasketFloatingButton count={count}/>}
       </div>
+      {!aids && <svg width="0" height="0" aria-hidden="true" style={{position:"absolute"}}>
+        <symbol id="catalog-whatsapp" viewBox="0 0 32 32"><WhatsAppIcon size={32}/></symbol>
+      </svg>}
       {search && matches.length>0 && (
         <div className={styles.applied}>
           <span>{matches.length} {approximate
@@ -131,9 +134,6 @@ export default function ProductGrid({ products, current, serializedSearchParams 
           <button onClick={resetFilters} type="button"><RotateCcw size={15} aria-hidden/>Reset filters</button>
         </div>
       )}
-      {!aids && <svg width="0" height="0" aria-hidden="true" style={{position:"absolute"}}>
-        <symbol id="catalog-whatsapp" viewBox="0 0 32 32"><WhatsAppIcon size={32}/></symbol>
-      </svg>}
       <div className={styles.results} ref={results}>
         {groups.length>0 ? groups.map(({name,entries},sectionIndex)=>(
           <section key={name} className={styles.section} aria-labelledby={`group-${sectionIndex}`}>
