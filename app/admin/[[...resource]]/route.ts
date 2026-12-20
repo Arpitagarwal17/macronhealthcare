@@ -1,5 +1,6 @@
 import {readFileSync} from "node:fs";
 import {join} from "node:path";
+import {revalidateTag} from "next/cache";
 const { api } = require("../../../admin/cloud.cjs");
 
 export const dynamic="force-dynamic";
@@ -18,7 +19,13 @@ type Parameters={ params:Promise<{resource?:string[]}> };
 
 async function handle(request:Request,ctx:Parameters){
   const {resource=[]}=await ctx.params;
-  if(resource.length===2&&resource[0]==="api")return api(request,resource[1]);
+  if(resource.length===2&&resource[0]==="api"){
+    const response:Response=await api(request,resource[1]);
+    if(response.ok && resource[1]==="save" && request.method==="POST"){
+      revalidateTag("macron-publication");
+    }
+    return response;
+  }
   const headers={
     "Cache-Control":"private, no-store, max-age=0",
     "X-Robots-Tag":"noindex, nofollow, noarchive, nosnippet",

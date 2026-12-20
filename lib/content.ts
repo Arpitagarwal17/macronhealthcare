@@ -1,4 +1,5 @@
 import { cache } from "react";
+import { unstable_cache } from "next/cache";
 import { get } from "@vercel/blob";
 import initial from "@/content/defaults.json";
 import { readFileSync, existsSync } from "node:fs";
@@ -46,17 +47,7 @@ function publicProduct({retail,...product}: Product,v:Site["visibility"]): Produ
   }
   return Object.keys(shown).length?{...product,retail:shown}:product;
 }
-export const content = cache(async (): Promise<Website> => {
-  const folder = process.env.MACRON_DATA_DIR || join(process.cwd(), "private");
-  const saved = join(folder, "website.json");
-  let data: Website;
-  if(process.env.BLOB_READ_WRITE_TOKEN && (process.env.VERCEL_ENV === "production" || process.env.MACRON_CLOUD === "1")){
-    const source=await get("macron/v1/website.json",{access:"private",useCache:false});
-    if(!source?.stream)throw new Error("Site content unavailable");
-    data=(await new Response(source.stream).json()).website;
-  }else{
-    data=existsSync(saved)?JSON.parse(readFileSync(saved,"utf8")):structuredClone(initial) as Website;
-  }
+function published(data:Website):Website {
   const s=data.site;
   prepareSite(s,initial.site);
   const v=s.visibility;
@@ -67,6 +58,46 @@ export const content = cache(async (): Promise<Website> => {
   // Keep drafts and deleted records off all public routes and client props.
   data.products = data.products.filter(p=>p.status === "visible").map(p=>publicProduct(p,v));
   return data;
+}
+
+// React cache only covers a single render. All public routes, including the
+// sitemap and version checks, share one published projection in the Data Cache.
+// Never cache the admin document, account data or revision history here.
+let loading:Promise<Website|null>|undefined;
+async function readPublication():Promise<Website|null> {
+  try {
+    const source=await get("macron/v1/website.json",{
+      access:"private",useCache:false,abortSignal:AbortSignal.timeout(3500)
+    });
+    if(!source?.stream)throw new Error("Site content unavailable");
+    const {website}=await new Response(source.stream).json();
+    if(!Number.isSafeInteger(website?.version)||!Array.isArray(website?.products))throw new Error("Invalid publication");
+    return published(website);
+  } catch {
+    // Cache the failed attempt too, so a paused store isn't hit per visitor.
+    console.warn("Publication storage unavailable. Serving the bundled catalogue.");
+    return null;
+  }
+}
+const cloudPublication=unstable_cache(
+  async()=>loading??=readPublication().finally(()=>{loading=undefined}),
+  ["macron-public-catalogue-v1"],
+  {tags:["macron-publication"],revalidate:3600}
+);
+export const content = cache(async (): Promise<Website> => {
+  if(process.env.VERCEL_ENV === "production" || process.env.MACRON_CLOUD === "1"){
+    if(process.env.BLOB_READ_WRITE_TOKEN){
+      try {
+        const snapshot=await cloudPublication();
+        if(snapshot)return structuredClone(snapshot);
+      } catch {
+        console.warn("Publication cache unavailable. Serving the bundled catalogue.");
+      }
+    }
+    return published(structuredClone(initial) as Website);
+  }
+  const saved=join(process.env.MACRON_DATA_DIR || join(process.cwd(),"private"),"website.json");
+  return published(existsSync(saved)?JSON.parse(readFileSync(saved,"utf8")):structuredClone(initial) as Website);
 });
 export async function catalog(visual=false) {
   const products = (await content()).products;
