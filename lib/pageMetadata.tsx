@@ -12,11 +12,11 @@ export const search: {
   productEntry(site: Site, product: Product, visual: boolean): Entry;
 } = require("./search.cjs");
 
-export function socialMetadata(entry:Entry, site:Site, canonical = entry.path): Metadata {
+export function socialMetadata(entry:Entry, site:Site, canonical = entry.path, imageAlt?:string): Metadata {
   const {title,description,path} = entry;
   const {src,width,height} = entry.image || entry.defaultImage;
   const url=absoluteUrl(src);
-  const alt=entry.image ? title : entry.label === "Homepage" ? search.siteName(site) : title;
+  const alt=imageAlt ?? (entry.label === "Homepage" ? search.siteName(site) : title);
   const type=/\.jpe?g$/i.test(src)?"image/jpeg":/\.webp$/i.test(src)?"image/webp":"image/png";
   return {
     title:{absolute:title}, description, alternates:{canonical},

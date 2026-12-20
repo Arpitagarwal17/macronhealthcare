@@ -1,4 +1,3 @@
-import { retailFacts } from "@/data/retailFacts";
 import type { Metadata } from "next";
 import { content } from "@/lib/content";
 import { getProductDisplayName, getProductImageAlt } from "@/data/productMeta";
@@ -31,7 +30,9 @@ export async function getProductMetadata(product: Product, visual = false): Prom
   const {site} = await content();
   const row = search.productEntry(site,product,visual);
   // The visual aid has a distinct share URL, with the product page canonical for indexing.
-  return socialMetadata(row,site,absoluteUrl("/product-portfolio/" + productSlug(product.slug)));
+  return socialMetadata(row,site,absoluteUrl("/product-portfolio/" + productSlug(product.slug)),
+    !row.image && (product.productImages?.length || product.visualAidImage)
+      ? getProductImageAlt(product,visual || !product.productImages?.length) : undefined);
 }
 
 async function imageNode(product: Product, visual: boolean) {
@@ -74,7 +75,9 @@ export async function getProductStructuredData(product: Product, visual = false)
     isPartOf: { "@id": absoluteUrl("/#website") },
     publisher: { "@id": absoluteUrl("/#organization") },
     mainEntity: { "@id": visual && primary ? primary["@id"] : productId },
-    primaryImageOfPage: primary?{ "@id": primary["@id"] }:undefined,
+    primaryImageOfPage: primary?{ "@id": primary["@id"], url: primary.contentUrl }:undefined,
+    image: primary?.contentUrl,
+    thumbnailUrl: primary?.thumbnailUrl,
     about: { "@id": productId },
     breadcrumb: { "@id": page + "#breadcrumb" },
     hasPart: product.composition?{
@@ -87,22 +90,16 @@ export async function getProductStructuredData(product: Product, visual = false)
   const breadcrumb = trail(visual, name, page);
   if (visual) return { "@context": "https://schema.org", "@graph": [webPage, aid, breadcrumb] };
 
-  // This information catalogue has no verified sales offers or customer ratings.
-  // A maximum retail price in the company price list is not an offer to sell.
+  // The visible #product article is an information sheet. There is no
+  // offer, rating or review to support a Google shopping or product snippet.
   const entity = {
-    "@type": "Product",
+    "@type": "WebPageElement",
     "@id": productId,
-    name, url,
+    name, url:productId,
     mainEntityOfPage: { "@id": webPage["@id"] },
-    brand: product.hidden?.name?undefined:{ "@type": "Brand", name: product.brandName },
-    category: product.dosageForm||undefined,
-    image: primary?[primary.contentUrl]:undefined,
-    description: !product.composition?description:`${name}. Composition: ${product.composition.replace(/\.$/, "")}. Marketed by ${(await content()).site.company.name}.`,
-    additionalProperty: [
-      ...(product.composition?[{ "@type": "PropertyValue", name: "Composition", value: product.composition }]:[]),
-      ...(product.dosageForm?[{ "@type": "PropertyValue", name: "Dosage form", value: product.dosageForm }]:[]),
-      ...retailFacts(product).map(({name,value})=>({"@type":"PropertyValue",name,value})),
-    ],
+    image: primary?.contentUrl,
+    description,
+    hasPart: webPage.hasPart ? {"@id":webPage.hasPart["@id"]} : undefined,
     subjectOf: aid ? { "@id": aid["@id"] } : undefined,
   };
   return {

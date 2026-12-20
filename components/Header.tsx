@@ -47,7 +47,7 @@ export default function Header({ products }: { products: SearchProduct[] }){
     trigger.current=e.currentTarget;setPanel(panel===id?null:id);
   };
   return <header className="mc-header" ref={header}>
-    <div className="mc-boundary mc-headbar" data-search={panel==="search"}>
+    <div className="mc-boundary mc-headbar" data-search={panel==="search"} data-nosnippet="">
       {v.logo?<Link href="/" className="mc-brand" onClick={close} aria-label={company.name+" home"}>
         <img src={brand.logo} alt={company.name} width={1168} height={444} fetchPriority="high" decoding="async"/>
       </Link>:<span/>}

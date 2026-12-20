@@ -12,7 +12,7 @@ export default async function Footer(){
   const company=await companyInfo(),productDownloads=await documents();
   return <footer className="mc-footer">
     <div className="mc-contours" aria-hidden>{Array.from({length:13},(_,i)=><i key={i} style={{inset:i*19}}/>)}</div>
-    <div className="mc-boundary">
+    <div className="mc-boundary" data-nosnippet="">
       <div className="mc-directory">
         <div className="mc-foot-brand">
           {v.footerLogo&&<Link href="/" className="mc-wordmark" aria-label={company.displayName+" home"}>

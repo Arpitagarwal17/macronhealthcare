@@ -2,7 +2,7 @@ import { productSlug } from "@/data/productUrls";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import ProductDetailView from "@/components/ProductDetailView";
-import { getTherapeuticArea } from "@/data/productMeta";
+import { getRelatedProducts } from "@/data/productMeta";
 import { catalog } from "@/lib/content";
 import { getProductMetadata, getProductStructuredData } from "@/lib/productSeo";
 
@@ -40,15 +40,7 @@ export default async function DoctorPresentationDetailPage({
     notFound();
   }
 
-  const therapeuticArea = getTherapeuticArea(product);
-  const relatedProducts = products
-    .filter(
-      (item) =>
-        item.slug !== product.slug &&
-        !product.hidden?.area && !item.hidden?.area && getTherapeuticArea(item) === therapeuticArea,
-    )
-    .sort((first, second) => first.brandName.localeCompare(second.brandName))
-    .slice(0, 4);
+  const relatedProducts = getRelatedProducts(product, products);
 
   return (
     <>

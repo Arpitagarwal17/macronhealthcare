@@ -56,7 +56,17 @@ h1.title {font-size:clamp(45px,4.15vw,67px);letter-spacing:-.037em;line-height:1
 .related>div {display:grid;gap:clamp(15px,1.6vw,26px);grid-template-columns:repeat(4,minmax(0,1fr))}
 .related a {overflow:hidden;transition:transform .25s var(--mc-ease),border-color .25s}
 .related a:hover{transform:translateY(-3px);border-color:#87c6d2}
-.related img{aspect-ratio:16/9;width:100%;object-fit:contain;padding:10px;border-bottom:1px solid #e0ebf5}
+.relatedPreview {
+  display:block;aspect-ratio:16/9;width:100%;padding:10px;border-bottom:1px solid #e0ebf5;
+  background:white var(--pack) center / contain no-repeat;
+  background-origin:content-box;
+}
+@media (max-resolution:1dppx) and (max-width:1920px) {
+  .relatedPreview {background-image:var(--pack-small)}
+}
+@media screen and (scripting:enabled) {
+  .relatedPreview[data-pending="true"] {background-image:none}
+}
 .related h3 {display:flex;gap:9px;align-items:center;justify-content:space-between;font-size:21px;font-weight:610;letter-spacing:-.02em;line-height:1.18;margin:18px 20px 5px;overflow-wrap:anywhere}
 .related svg{flex:none;color:var(--mc-blue)}
 .related p{margin:0 20px 18px;font-size:14px;font-weight:530;color:#006e70}
@@ -206,5 +216,5 @@ h1.title {font-size:clamp(45px,4.15vw,67px);letter-spacing:-.037em;line-height:1
   .marketer a, .related svg { color:var(--macron-blue); }
   .related p { color:var(--macron-teal); }
   .related h2:after { background:var(--line); }
-  .related img { background:white; border-color:var(--line); }
+  .relatedPreview { border-color:var(--line); }
 }

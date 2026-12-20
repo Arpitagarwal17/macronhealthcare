@@ -629,7 +629,7 @@ function searchEditor(){
         <div><p id="result-site"></p><small>${esc(url.origin+url.pathname.split('/').filter(Boolean).map(part=>'  ›  '+part).join(''))}</small></div></div>
       <p id="result-title"></p><p id="result-copy"></p>
     </div>
-    <p class="hint">Google may choose different text for each search.</p>
+    <p class="hint">Google can change the text for each search and shorten it on smaller screens.</p>
     <h2>Social sharing preview</h2>
     <div class="link-card">
       <img id="result-image" alt="Sharing image" width="600" height="315">
@@ -665,7 +665,7 @@ function searchEditor(){
     $('#result-site').textContent=fields.namedItem('siteName')?.value.trim()||db.search.name;
     $('#result-title').textContent=$('#share-title').textContent=title;
     $('#result-copy').textContent=$('#share-copy').textContent=description;
-    for(const [key,value,guide] of [['title',title,60],['description',description,160]]){
+    for(const [key,value,guide] of [['title',title,page?60:52],['description',description,page?160:row.group==='aids'?125:105]]){
       const count=$('#count-'+key),length=Array.from(value).length;
       const auto=!page&&!fields.namedItem(key).value.trim();
       count.textContent=(auto?'Automatic · ':'')+length+' characters'+(length>guide?' · May be shortened in search':'');

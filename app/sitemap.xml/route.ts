@@ -6,8 +6,11 @@ export const dynamic = "force-dynamic";
 
 const {pages}: {pages: Record<string, {path:string}>}=require("../../lib/search.cjs");
 
-function lastChange(updated?:string) {
-  return updated && Date.parse(updated)>SITE_LAST_UPDATED.getTime()?updated:SITE_LAST_UPDATED.toISOString();
+// The catalogue titles, descriptions and page schema changed together.
+const catalogueChange = new Date("2026-12-20T08:06:00.000Z");
+function lastChange(updated?:string, baseline=SITE_LAST_UPDATED) {
+  const date = Math.max(baseline.getTime(), SITE_LAST_UPDATED.getTime());
+  return updated && Date.parse(updated)>date ? updated : new Date(date).toISOString();
 }
 
 function location(path: string) {
@@ -42,7 +45,7 @@ export async function GET() {
     ...Object.entries(pages).map(([key,{path}]) => entry(path,lastChange(changes[key]?.updated))),
     ...products.map(product => entry(
       "/product-portfolio/" + productSlug(product.slug),
-      lastChange(product.updated),
+      lastChange(product.updated,catalogueChange),
       [...(product.productImages ?? []).map(photo => photo.src), product.visualAidImage],
     )),
     "</urlset>",

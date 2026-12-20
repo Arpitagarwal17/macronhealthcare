@@ -8,8 +8,8 @@ import {
   ProductCounterpartLink,
   ProductDetailBackLink,
 } from "./ProductNavigationLinks";
-import { thumbnailSet, thumbnailUrl } from "@/data/productUrls";
-import NearPicture from "./story/NearPicture";
+import { thumbnailUrl } from "@/data/productUrls";
+import { RelatedPreview } from "./story/NearPicture";
 import { getProductDisplayName, getProductImageAlt, splitComposition } from "@/data/productMeta";
 import type { Product } from "@/data/products";
 import { companyInfo } from "@/lib/content";
@@ -62,7 +62,7 @@ export default async function ProductDetailView({
       <header className={mast.mast}>
         <div className={mast.contours} aria-hidden />
         <div className={`mc-boundary ${styles.banner}`}>
-          <div className={styles.row}>
+          <div className={styles.row} data-nosnippet="">
             <ProductDetailBackLink routeBase={routeBase} slug={product.slug} fallbackLabel={backLabel} />
             <nav aria-label="Previous and next products">
               {previousProduct && (
@@ -120,7 +120,7 @@ export default async function ProductDetailView({
           )}
         </div>
         {!product.hidden?.related && relatedProducts.length > 0 && (
-          <section className={styles.related}>
+          <section className={styles.related} data-nosnippet="">
             <h2>{portfolio ? "Related products" : "Related visual aids"}</h2>
             <div>
               {relatedProducts.map(item => {
@@ -128,12 +128,7 @@ export default async function ProductDetailView({
                 const thumbnail = thumbnailUrl(item, !hasPhoto);
                 return (
                   <ProductContextLink key={item.slug} routeBase={routeBase} slug={item.slug} prefetch={false}>
-                    {(hasPhoto||item.visualAidImage) && <NearPicture>
-                      <img src={thumbnail} srcSet={thumbnailSet(thumbnail)}
-                        sizes="auto, (max-width:540px) 90vw, (max-width:1020px) 44vw, (max-width:1500px) 22vw, 330px"
-                        alt={getProductImageAlt(item, !hasPhoto)} width={800} height={450}
-                        fetchPriority="low" loading="lazy" decoding="async" />
-                    </NearPicture>}
+                    {(hasPhoto||item.visualAidImage) && <RelatedPreview className={styles.relatedPreview} src={thumbnail}/>}
                     <h3>{item.brandName}<ArrowRight size={18} aria-hidden /></h3>
                     {item.dosageForm && <p>{item.dosageForm}{portfolio && !hasPhoto && item.visualAidImage ? " · Visual aid" : ""}</p>}
                   </ProductContextLink>

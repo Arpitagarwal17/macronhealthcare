@@ -156,6 +156,7 @@ function auditBasics(page, route, canonical) {
   check(page.meta("googlebot").some(rule => rule.includes("max-image-preview:large")), route, "Large image previews missing");
   check(page.anchors.every(href => !href.includes("returnTo=")), route, "Unnecessary query on static product link");
   for (const node of page.nodes) {
+    check(!hasType(node,"Product") && !hasType(node,"Offer"), route, "Sales or product snippet markup on an informational page");
     for (const invented of ["offers", "review", "aggregateRating", "manufacturer", "gtin", "gtin8", "gtin12", "gtin13", "gtin14"]) {
       check(!(invented in node), route, `Unverified ${invented} field is present in JSON-LD`);
     }
@@ -181,18 +182,22 @@ async function auditProduct(product) {
     }
     check(page.text.includes("Macron Health Care") && /marketed by/i.test(page.text), route, "The product's marketer is not visibly identified");
 
-    const entities = page.nodes.filter((node) => hasType(node, "Product") && node.url === url);
-    check(entities.length === 1, route, "Expected one Product entity for the canonical product URL");
+    const entities = page.nodes.filter((node) => hasType(node, "WebPageElement") && node["@id"] === url + "#product");
+    check(entities.length === 1, route, "Expected a single information sheet for the canonical product URL");
     const entity = entities[0] ?? {};
     check(String(entity.name ?? "").includes(product.brandName), route, "Structured product name does not match the brand");
-    check(entity.description?.includes(product.composition), route, "Structured description must preserve the full composition");
-    for (const [name,value] of [["Composition", product.composition], ["Dosage form", product.dosageForm]]) {
-      check(entity.additionalProperty?.some(prop => prop["@type"] === "PropertyValue" && prop.name === name && prop.value === value), route, "Missing or incorrect " + name);
+    check(String(entity.name ?? "").includes(product.dosageForm),route,"Structured dosage form is missing");
+    check(entity.description===description && entity.hasPart?.["@id"]===url+"#composition",route,"Product summary or composition link differs");
+    check(description.length<=105 && /\.$/.test(description) && !/(?:94140|@gmail|Jaipur Depot|Operational Address)/i.test(description),route,"Use a short, complete, product-specific description");
+    check(page.title.length<=52 && !/…|\.\.\./.test(page.title),route,"Long or clipped title");
+    if (["vtrocef-250","vtrocef-500","drt","drt-plus"].includes(product.slug)) {
+      const pair={"vtrocef-250":"vtrocef-500","vtrocef-500":"vtrocef-250",drt:"drt-plus","drt-plus":"drt"}[product.slug];
+      check(page.anchors.some(h=>hrefPath(h)==="/product-portfolio/"+pair),route,"Missing link to the other formulation");
     }
-    check(entity.brand?.name === product.brandName && entity.category === product.dosageForm, route, "Inconsistent Product brand or dosage form");
     check(entity["@id"] === url + "#product" && entity.mainEntityOfPage?.["@id"] === url + "#webpage", route, "Missing product reference");
     const webPage = page.nodes.find((node) => hasType(node, "WebPage") && node.url === url);
     check(Boolean(webPage), route, "Missing canonical WebPage entity");
+    check(webPage?.description===description && webPage?.name===page.title,route,"Page metadata mismatch");
     check(Boolean(entity["@id"]) && asArray(webPage?.mainEntity).some((item) => ref(item) === entity["@id"]), route, "WebPage is not linked to its informational product entity");
     const compositionParts = asArray(webPage?.hasPart).map((part) =>
       hasType(part, "WebPageElement") ? part : page.nodes.find((node) => node["@id"] === ref(part) && hasType(node, "WebPageElement")),
@@ -245,6 +250,10 @@ async function auditProduct(product) {
       check(document.anchors.includes(img), subroute, "Missing direct media download");
       check(document.images.some(i => i.src === img && i.alt.includes(product.brandName)), subroute, "Primary image alt or URL mismatch");
       check(node?.contentUrl === full && node.about?.["@id"] === entity["@id"], subroute, "Inconsistent primary image data");
+      check(pageEntity?.image===full && pageEntity?.primaryImageOfPage?.url===full && pageEntity?.thumbnailUrl===node?.thumbnailUrl,subroute,"Incorrect preferred image or thumbnail");
+      const mainPhotos = document.images.filter(i=>/^\/(product-photos|visual-aids|catalog\/(photos|aids)|media)\//.test(i.src));
+      check(mainPhotos.every(i=>i.src===img||i.src===product.visualAidImage),subroute,"Competing product photo on page");
+      check(mainPhotos.some(i=>i.src===img && i.fetchpriority==="high"),subroute,"Product image is not prioritised");
       check(node?.width === (pic?.width ?? product.visualAidWidth) && node?.height === (pic?.height ?? product.visualAidHeight), subroute, "Image dimensions");
       check(document.h1s.length === 1 && document.h1s[0].includes(product.brandName), subroute, "Incorrect H1");
       check((document.meta("description")[0] || "").length <= 170, subroute, "Unnecessarily long description");
@@ -369,7 +378,7 @@ try {
 const report = {
   checkedAt: new Date().toISOString(),
   mode, source: baseUrl || path.basename(output),
-  richResult: "No offers, ratings or reviews are asserted. Google product snippet eligibility is not a passing criterion.",
+  richResult: "The catalogue uses informational pages with breadcrumbs and verified images. No Product, Offer, rating or review markup is expected.",
   productCount: products.length,
   productPagesAudited: records.length,
   visualAidPagesAudited,

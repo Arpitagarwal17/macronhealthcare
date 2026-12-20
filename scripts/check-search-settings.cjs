@@ -25,6 +25,20 @@ assert.equal(entries.rows.length,129);
 assert.equal(new Set(entries.rows.map(row=>row.path)).size,129);
 assert.equal(new Set(entries.rows.map(row=>row.title)).size,129);
 assert.equal(new Set(entries.rows.map(row=>row.description)).size,129);
+const summaries=require('../content/product-descriptions.json');
+assert.deepEqual(Object.keys(summaries).sort(),initial.products.map(p=>p.slug).sort());
+for (const item of initial.products) {
+  const entry=productEntry(initial.site,item);
+  assert.equal(entry.defaultDescription,summaries[item.slug]);
+  assert.ok(entry.defaultDescription.includes(item.brandName) && entry.defaultDescription.length<=105);
+  assert.ok(entry.defaultTitle.length<=52 && entry.defaultTitle.includes(item.brandName));
+  assert.equal(entry.defaultImage.src,item.productImages[0].src);
+  assert.ok(!entry.defaultDescription.includes('…') && !entry.defaultDescription.includes('...'));
+  const changed={...item,composition:'Revised composition'};
+  assert.notEqual(productEntry(initial.site,changed).defaultDescription,entry.defaultDescription);
+}
+assert.ok(!summaries.drt.includes('mefenamic') && summaries['drt-plus'].includes('mefenamic acid 250 mg'));
+for(const strength of [250,500])assert.ok(summaries['vtrocef-'+strength].includes(strength+' mg'));
 const home={title:'A local preview',name:'New site name',description:'Revised description'};
 const current=save(initial,'home',home);
 assert.equal(current.site.company.name,initial.site.company.name);

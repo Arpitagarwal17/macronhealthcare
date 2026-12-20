@@ -10,7 +10,7 @@ export default function FloatingWhatsApp() {
     <a className="mc-whatsapp" href={whatsapp.href} aria-label={whatsapp.ariaLabel}
       target="_blank" rel="noopener noreferrer">
       <WhatsAppIcon size={33} />
-      <span aria-hidden>WhatsApp</span>
+      <span aria-hidden data-nosnippet="">WhatsApp</span>
     </a>
   );
 }

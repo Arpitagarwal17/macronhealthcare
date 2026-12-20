@@ -81,6 +81,23 @@ export function getTherapeuticArea(product: Product): TherapeuticArea {
   return product.area ?? therapeuticAreaBySlug[product.slug] ?? "Vitamins & Supplements";
 }
 
+// Keep alternate strengths discoverable from the corresponding brand pages.
+function brandFamily(product: Product): string {
+  if (product.hidden?.name) return "";
+  const [first,second] = product.brandName.toLowerCase().split(/[\s-]+/);
+  return first === "macron" ? [first,second].join("-") : first;
+}
+
+export function getRelatedProducts(product: Product, products: Product[]) {
+  if (product.hidden?.area || product.hidden?.related) return [];
+  const area = getTherapeuticArea(product);
+  const family = brandFamily(product);
+  const sibling = (item:Product) => Number(!!family && brandFamily(item) === family);
+  return products.filter(item => item.slug !== product.slug && !item.hidden?.area && getTherapeuticArea(item) === area)
+    .sort((a,b) => sibling(b) - sibling(a) || a.brandName.localeCompare(b.brandName, "en", {numeric:true}))
+    .slice(0,4);
+}
+
 export function getProductPackSize(product: Product): string | null {
   return product.retail?.packSize ?? null;
 }
