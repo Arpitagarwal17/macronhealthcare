@@ -13,11 +13,13 @@ import type { CatalogMode } from "./CatalogSearchBoundary";
 import CatalogFilters from "./CatalogFilters";
 import BasketFloatingButton from "./BasketFloatingButton";
 import { productSlug } from "@/data/productUrls";
+import { brandIndex, matchBrands } from "@/lib/brandSearch";
 import ProductCard from "./ProductCard";
 import styles from "./Catalog.module.css";
 
 type Props = { products: Product[]; current: CatalogMode; serializedSearchParams?: string };
-const normalize = (value: string) => value.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
+const normalize = (value: string) => value.toLowerCase()
+  .replace(/(\d)[.,](?=\d)/g, "$1·").replace(/[^\p{L}\p{N}·]+/gu, "");
 
 export default function ProductGrid({ products, current, serializedSearchParams = "" }: Props) {
   const {visibility:v}=useWebsite();
@@ -31,23 +33,35 @@ export default function ProductGrid({ products, current, serializedSearchParams 
   const catalogue = useMemo(()=>products.map(product => {
     const category = product.hidden?.category?"More products":product.category ?? getProductCategory(product.dosageForm);
     const area = product.hidden?.area?"":getTherapeuticArea(product);
-    const searchable = [product.brandName, productSlug(product.slug), product.composition, product.dosageForm, category, area].map(normalize);
-    return {product, category, area, searchable};
+    const searchable = [product.composition, product.dosageForm, category, area].map(normalize);
+    return {product, category, area, searchable, slug:productSlug(product.slug)};
   }),[products]);
-  const { groups, matches } = useMemo(()=>{
+  const searching = !!query.trim();
+  const names = useMemo(() => searching ? brandIndex(catalogue
+    .filter(({product}) => !product.hidden?.name && product.brandName.trim())
+    .map(({product,slug}) => ({name:product.brandName, form:product.dosageForm, slug}))) : [],
+    [catalogue, searching]);
+  const { groups, matches, approximate } = useMemo(()=>{
     const text = normalize(query);
-    const matches = catalogue.filter(entry =>
+    const eligible = catalogue.filter(entry =>
       (selectedCategory==="All" || selectedCategory===entry.category) &&
-      (selectedTherapeuticArea==="All" || selectedTherapeuticArea===entry.area) &&
-      (!text || entry.searchable.some(field=>field.includes(text)))
+      (selectedTherapeuticArea==="All" || selectedTherapeuticArea===entry.area)
     );
+    // Keep ingredient and category searches literal. When the navbar is
+    // submitted without choosing an option, offer the same possible names.
+    const result = matchBrands(names, query);
+    const slugs = new Set(result.matches.map(item => item.slug));
+    let matches = !text ? eligible : eligible.filter(entry =>
+      (!result.approximate && slugs.has(entry.slug)) || entry.searchable.some(field => field.includes(text)));
+    const approximate = !matches.length && result.approximate;
+    if (approximate) matches = eligible.filter(entry => slugs.has(entry.slug));
     const groups = [...productCategories,"More products"].map(name=>({
       name,
       entries:matches.filter(entry=>entry.category===name)
         .sort((a,b)=>a.product.brandName.localeCompare(b.product.brandName,"en",{numeric:true,sensitivity:"base"})),
     })).filter(group=>group.entries.length>0);
-    return { groups, matches };
-  },[catalogue, query, selectedCategory, selectedTherapeuticArea]);
+    return { groups, matches, approximate };
+  },[catalogue, names, query, selectedCategory, selectedTherapeuticArea]);
 
   const params = new URLSearchParams();
   if (selectedCategory !== "All") params.set("category", selectedCategory);
@@ -98,7 +112,9 @@ export default function ProductGrid({ products, current, serializedSearchParams 
       </div>
       {search && matches.length>0 && (
         <div className={styles.applied}>
-          <span>{matches.length} {matches.length===1?"result":"results"}</span>
+          <span>{matches.length} {approximate
+            ? (matches.length===1?"possible match":"possible matches")
+            : (matches.length===1?"result":"results")}</span>
           <button onClick={resetFilters} type="button"><RotateCcw size={15} aria-hidden/>Reset filters</button>
         </div>
       )}

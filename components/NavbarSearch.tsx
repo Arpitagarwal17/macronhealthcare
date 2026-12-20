@@ -2,23 +2,8 @@
 
 import Link from "next/link";
 import { ArrowRight, Search } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
-
-// The server supplies only public names, forms and canonical slugs.
-export type SearchProduct = { name: string; form: string; slug: string };
-
-const normalize = (value: string) =>
-  value.toLowerCase().replace(/\+/g, "plus").replace(/[^\p{L}\p{N}]+/gu, "");
-
-function suggestions(products: SearchProduct[], query: string) {
-  const key = normalize(query);
-  if (!key) return [];
-  const prefix = products.filter(product => normalize(product.name).startsWith(key));
-  if (prefix.length || key.length === 1) return prefix;
-  return products.filter(product =>
-    normalize(product.name).includes(key) || normalize(product.slug).includes(key)
-  );
-}
+import { useEffect, useMemo, useRef, useState } from "react";
+import { brandIndex, matchBrands, type SearchProduct } from "@/lib/brandSearch";
 
 type Props = { products: SearchProduct[]; open: boolean; close: () => void };
 
@@ -28,9 +13,10 @@ export default function NavbarSearch({ products, open, close }: Props) {
   const [value, setValue] = useState("");
   const [active, setActive] = useState(-1);
   const [dismissed, setDismissed] = useState(false);
-  const matches = open && !dismissed ? suggestions(products, value) : [];
-  const expanded = matches.length > 0;
-  const selected = matches[active];
+  const index = useMemo(() => open ? brandIndex(products) : [], [open, products]);
+  const {matches, approximate} = useMemo(() => matchBrands(index, open ? value : ""), [index, open, value]);
+  const expanded = open && !dismissed && matches.length > 0;
+  const selected = expanded ? matches[active] : undefined;
 
   function change(text: string) {
     setValue(text);
@@ -72,7 +58,7 @@ export default function NavbarSearch({ products, open, close }: Props) {
       setDismissed(true);
       setActive(-1);
     } else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
-      const count = dismissed ? suggestions(products, value).length : matches.length;
+      const count = matches.length;
       if (!count) return;
       event.preventDefault();
       setDismissed(false);
@@ -101,12 +87,13 @@ export default function NavbarSearch({ products, open, close }: Props) {
         <ArrowRight aria-hidden size={19} />
       </button>
       <div id="nav-product-matches" className="mc-suggestions" ref={list} role="listbox"
-        aria-label="Product suggestions" hidden={!expanded}>
+        aria-label={approximate ? "Possible product matches" : "Product suggestions"} hidden={!expanded}>
         {matches.map(({ name, form, slug }, index) => (
           <Link key={slug} id={"nav-match-" + slug} href={"/product-portfolio/" + slug}
             prefetch={false} role="option" tabIndex={-1} aria-selected={index === active}
             onMouseDown={event => event.preventDefault()} onClick={close}>
-            <span><strong>{name}</strong>{form && <small>{form}</small>}</span>
+            <span><strong>{name}</strong>{(form || approximate) &&
+              <small>{approximate && "Possible match"}{approximate && form && " · "}{form}</small>}</span>
             <ArrowRight size={16} aria-hidden />
           </Link>
         ))}

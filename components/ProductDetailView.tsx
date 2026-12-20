@@ -27,12 +27,24 @@ type ProductDetailViewProps = {
   showBasketAction: boolean;
 };
 
+// Keep the approved wording and units intact, including decimals and salts.
+function ingredientText(text: string) {
+  return text.split(/(\b\d+(?:\.\d+)?\s*(?:(?:mcg|mg|gm|g|ml|IU|kcal|million spores)\b|I\.U\.|%(?: w\/v)?))/gi)
+    .map((part, index) => index % 2 ? <strong key={index}>{part}</strong> : part);
+}
+
 export default async function ProductDetailView({
   product, previousProduct, nextProduct, relatedProducts, routeBase, backLabel, showBasketAction,
 }: ProductDetailViewProps) {
   const company = await companyInfo();
   const ingredients = splitComposition(product.composition);
   const portfolio = routeBase === "/product-portfolio";
+  const area = portfolio && !product.hidden?.area ? product.area : undefined;
+  // A liquid's stated volume applies to the whole list, not just its first item.
+  const basis = portfolio && ingredients[0]?.match(/^(?:Each|Per) [^:]+: /)?.[0];
+  if (basis) ingredients[0] = ingredients[0].slice(basis.length);
+  const unit = basis || (/\btablets?$/i.test(product.dosageForm) ? "Per tablet"
+    : /\bcapsules?$/i.test(product.dosageForm) ? "Per capsule" : "");
   const photo = portfolio ? product.productImages?.[0] : undefined;
   const hasImage=!!(photo||product.visualAidImage);
   const visualFallback = portfolio && !photo && hasImage;
@@ -104,10 +116,16 @@ export default async function ProductDetailView({
           <section className={styles.info} aria-label="Product information">
             {product.composition && <div id="composition" className={styles.formula}>
               <h2 id="formula-title">Composition</h2>
+              {portfolio && (area || unit) && (
+                <p className={styles.context}>
+                  {area && <span><span className="sr-only">Therapeutic area </span>{area}</span>}
+                  {unit && <span>{unit}</span>}
+                </p>
+              )}
               <ul>
                 {ingredients.map((ingredient,index) => (
                   <li key={index} className={index === 0 && ingredient.includes(":") ? styles.intro : undefined}>
-                    {ingredient}
+                    {portfolio ? ingredientText(ingredient) : ingredient}
                   </li>
                 ))}
               </ul>

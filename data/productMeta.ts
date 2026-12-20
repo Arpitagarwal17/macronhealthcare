@@ -117,5 +117,5 @@ export function getProductDisplayName(product: Product) {
 
 export function getProductImageAlt(product: Product, visualAid = true) {
   const name = getProductDisplayName(product);
-  return visualAid ? `${name} visual aid` : `${name} product photo`;
+  return visualAid ? `${name} visual aid` : product.productImages?.[0]?.label || `${name} product photo`;
 }

@@ -3,6 +3,7 @@ import { unstable_cache } from "next/cache";
 import { publicationTag } from "./publication";
 const db = require("../admin/database.cjs");
 import initial from "@/content/defaults.json";
+import packLabels from "@/content/pack-labels.json";
 import publishedPhotos from "@/content/published-photos.json";
 import { readFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
@@ -121,10 +122,30 @@ export const content = cache(async (): Promise<Website> => {
   const {website}=await publication();
   return website ? structuredClone(website) : bundledPublication();
 });
-export async function catalog(visual=false) {
-  const products = (await content()).products;
-  return visual ? products.filter(p=>!!p.visualAidImage).map(({retail,...slide})=>slide) : products;
+const originalProducts = new Map(initial.products.map(product => [product.slug, product]));
+const packDescriptions: Record<string, string> = packLabels;
+
+// Attach the reviewed label only to the public portfolio copy. A formulation
+// edited by an admin must never inherit an old ingredient or strength.
+function portfolioProduct(product: Product, company: string): Product {
+  const photos = product.productImages;
+  if (!photos?.length) return product;
+  const original = originalProducts.get(product.slug);
+  const reviewed = original && !product.hidden?.name && !product.hidden?.form &&
+    !product.hidden?.composition && original.composition === product.composition &&
+    original.brandName === product.brandName && original.dosageForm === product.dosageForm;
+  const description = reviewed && packDescriptions[product.slug];
+  const name = description ? product.brandName + " " + description
+    : [product.brandName, product.dosageForm].filter(Boolean).join(" ");
+  const label = product.hidden?.marketer ? name : name + " by " + company;
+  return {...product, productImages: [{...photos[0], label}, ...photos.slice(1)]};
 }
+
+export const catalog = cache(async (visual=false) => {
+  const {products,site} = await content();
+  return visual ? products.filter(p=>!!p.visualAidImage).map(({retail,...slide})=>slide)
+    : products.map(product => portfolioProduct(product, site.company.name));
+});
 export async function companyInfo() {
   const { company:c,about } = (await content()).site;
   const old = original.contactLinks;

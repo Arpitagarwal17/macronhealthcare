@@ -8,7 +8,8 @@ import { useBasket } from "@/components/useBasket";
 
 import { useWebsite } from "./WebsiteSettings";
 import ThemeToggle from "./ThemeToggle";
-import NavbarSearch, { type SearchProduct } from "./NavbarSearch";
+import NavbarSearch from "./NavbarSearch";
+import type { SearchProduct } from "@/lib/brandSearch";
 
 // Only the presentation and basket routes need a live basket subscription.
 function BasketLink() {

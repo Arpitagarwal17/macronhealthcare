@@ -38,6 +38,9 @@ const { outputText } = ts.transpileModule(source, {
   compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
 });
 const { products } = await import(`data:text/javascript;base64,${Buffer.from(outputText).toString("base64")}`);
+const packLabels = JSON.parse(await readFile(path.join(root, "content/pack-labels.json"), "utf8"));
+const approved = JSON.parse(await readFile(path.join(root, "content/defaults.json"), "utf8")).products;
+const brandGroup = name => name.match(/^macron[- ]\w+|^[^- ]+/i)?.[0].toLowerCase();
 
 const { outputText: urls } = ts.transpileModule(await readFile(path.join(root, "data/productUrls.ts"), "utf8"), {
   compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
@@ -177,6 +180,14 @@ async function auditProduct(product) {
     check(!/\.\.\.|…/.test(description), route, "Description contains an artificially truncated fragment");
     check(page.h1s.length === 1 && page.h1s[0].includes(product.brandName), route, "Expected one visible H1 identifying this product");
     check(page.text.includes(product.dosageForm), route, "Dosage form is missing from server-rendered content");
+    const publishedArea = approved.find(p => p.slug === product.slug)?.area;
+    if (publishedArea) check(page.text.includes(publishedArea), route, "Missing published therapeutic area");
+    const unit = product.dosageForm.match(/\b(tablet|capsule)s?$/i)?.[1].toLowerCase();
+    if (unit) check(page.text.includes("Per " + unit), route, "Missing composition unit");
+    for (const other of products) {
+      if (other.slug === product.slug || brandGroup(other.brandName) !== brandGroup(product.brandName)) continue;
+      check(page.anchors.includes("/product-portfolio/" + productSlug(other.slug)), route, "Missing link to " + other.brandName);
+    }
     for (const ingredient of product.composition.split(/\s+\+\s+/)) {
       check(page.text.includes(normalise(ingredient)), route, `Composition ingredient missing from rendered text: ${ingredient}`);
     }
@@ -217,7 +228,10 @@ async function auditProduct(product) {
       check(exists, route, `Product photo file does not exist: ${photo.src}`);
     }
     if (product.productImages?.length) {
-      check(page.images.some((image) => brandKey(image.alt).includes(brandKey(product.brandName))), route, "Product imagery lacks a descriptive brand alt attribute");
+      const alt = product.brandName + " " + packLabels[product.slug] + " by Macron Health Care";
+      check(packLabels[product.slug] && page.images.some(i => i.src === product.productImages[0].src && i.alt === alt), route, "Pack image label differs from the reviewed label");
+      check(page.meta("og:image:alt")[0] === alt && page.meta("twitter:image:alt")[0] === alt,
+        route, "Social image labels differ from the pack");
     }
     check(page.meta("og:url")[0] === url, route, "Open Graph URL differs from the canonical product URL");
     check(page.anchors.some((href) => hrefPath(href) === `/doctor-presentation/${productSlug(product.slug)}`), route, "Missing crawlable link to the product visual aid");
