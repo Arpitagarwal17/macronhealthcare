@@ -23,8 +23,12 @@ async function compareAndSet(key,etag,body,backup){
   check(etag,'The record needs to be reloaded.',409);
   if(!await db.replace(key,etag,body,backup))escapeConflict();
 }
-async function accounts(activating=false){
+async function accounts({activating=false,signingIn=false}={}){
   const {data,etag}=await load(accountKey);
+  if(signingIn&&!data.accounts){
+    check(data.setup?.expires>Date.now(),'The private setup link has expired. Request a new activation link.',403);
+    check(false,'Complete account setup first. Open your private activation file on your computer and choose “Set up my account”.',403);
+  }
   check(activating||data.accounts,'Sign in to continue.',401);
   const auth=createAuth(os.tmpdir(),data);
   const original=JSON.stringify(auth.serialize());
@@ -152,7 +156,7 @@ async function api(req,action){
       try{input=JSON.parse(bytes.toString('utf8'))}catch{check(false,'Invalid request.',400)}
       check(input&&typeof input==='object'&&!Array.isArray(input),'Invalid request.',400);
     }
-    const {auth,persist}=await accounts(activating);
+    const {auth,persist}=await accounts({activating,signingIn:action==='login'});
     if(activating){
       if(action==='setup-check')return respond({valid:auth.validSetup(input.ticket)});
       check(auth.validSetup(input.ticket),'This activation link is invalid or has already been used.',403);

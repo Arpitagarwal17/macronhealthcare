@@ -130,7 +130,7 @@ function login(message='',name='',ticket='',success=false){
   const title=setup?'Create your super admin':'Admin sign-in';
   document.title=title+' · Macron Health Care';
   app.innerHTML=`<div class="signin"><form id="login" method="post">${logo()}
-    <h1>${title}</h1><p>${setup?'Choose your username and password. You can add staff after you sign in.':'Sign in to manage the Macron Health Care website.'}</p>
+    <h1>${title}</h1><p>${setup?'Choose your username and a new password. Creating your account will sign you in.':'Sign in to manage the Macron Health Care website.'}</p>
     ${message?`<div class="auth-note ${success?'ok':''}" role="status">${ic(success?'CircleCheck':'Info',18)}<span>${esc(message)}</span></div>`:''}
     <div class="credential-inputs">${userField(name)}
       ${setup?secret('Password','password','new-password',pwTip)+secret('Confirm password','confirm'):secret('Password','password','current-password')}
@@ -142,7 +142,13 @@ function login(message='',name='',ticket='',success=false){
       await call('setup',{...data,ticket});
       sessionStorage.removeItem('macron.setup');
       history.replaceState(null,'',basePath);
-      login('Super admin created. Sign in with your new password.',v.username,'',true);
+      try{
+        db=await call('login',data);
+      }catch{
+        login('Account created. Sign in with your new password.',v.username,'',true);
+        return;
+      }
+      openAccount();
       return;
     }
     db=await call('login',data);openAccount();
@@ -1233,8 +1239,13 @@ window.addEventListener('focus',checkSession);
       try{
         const result=await call('setup-check',{ticket});
         if(result.valid){login('','',ticket);return}
-      }catch{}
+      }catch{
+        login('We couldn’t verify your setup link. Reload this page to try again.');
+        return;
+      }
       sessionStorage.removeItem('macron.setup');
+      login('This setup link has expired or has already been used. If you created your account, sign in below.');
+      return;
     }
     login();
   }
